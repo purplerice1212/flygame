@@ -32,6 +32,7 @@
   function position(value){
     const p=record(value,'棋子位置');
     if(p.kind==='base') return {kind:'base',slot:integer(p.slot??0,0,3,'基地位置')};
+    if(p.kind==='runway') return {kind:'runway',idx:integer(p.idx,0,3,'安全跑道')};
     if(p.kind==='track') return {kind:'track',idx:integer(p.idx,0,51,'棋格')};
     if(p.kind==='home') return {kind:'home',idx:integer(p.idx,0,5,'家路')};
     if(p.kind==='finished') return {kind:'finished'};
@@ -40,6 +41,7 @@
   function rules(input,defaults){
     const source=input==null?{}:record(input,'規則');
     const out=JSON.parse(JSON.stringify(defaults));
+    out.safeRunway=bool(source.safeRunway,true);
     const booleans=['extraTurnOnSix','tripleSixPenalty','captureOnLand','stackEnabled','stackMovesTogether','blockadePassThrough','homeLaneExactEntry','undoEnabled'];
     booleans.forEach(key=>{out[key]=bool(source[key],out[key]);});
     out.takeoff=choice(source.takeoff,['six','fiveOrSix','even'],out.takeoff,'起飛規則');

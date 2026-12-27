@@ -7,7 +7,7 @@ function state(count=2){
  const players=colors.slice(0,count).map((color,i)=>({id:'P'+(i+1),color,type:'human',name:color}));
  return {players,turn:'P1',pieces:Object.fromEntries(players.map(p=>[p.id,Array.from({length:4},(_,i)=>({pos:R.Pos.base(i),baseSlot:i}))]))};
 }
-function plain(extra={}){const r=clone(R.DEFAULT_RULES);r.ownColorJump.enabled=false;r.dashedFlight.enabled=false;r.specials.enabled=false;return Object.assign(r,extra);}
+function plain(extra={}){const r=clone(R.DEFAULT_RULES);r.safeRunway=false;r.ownColorJump.enabled=false;r.dashedFlight.enabled=false;r.specials.enabled=false;return Object.assign(r,extra);}
 function moves(s,dice,r=plain()){return R.generateLegalMoves(s,r,dice);}
 test('board metadata and special priority are valid',()=>{
  assert.equal(R.BOARD_VALIDATION.ok,true);
@@ -141,4 +141,27 @@ test('combined stacks have one leader, while disabled stacking forbids allies on
 });
 test('generated moves do not mutate state or rules',()=>{
  const s=state(4),r=plain(),before=JSON.stringify({s,r});for(let d=1;d<=6;d++)moves(s,d,r);assert.equal(JSON.stringify({s,r}),before);
+});
+test('private four-cell runways protect all colours until they join the main track',()=>{
+ const s=state(4), rules=plain({safeRunway:true});
+ for(const p of s.players){
+   s.turn=p.id;
+   assert.equal(moves(s,3,rules).length,0);
+   const launch=moves(s,2,rules)[0];
+   assert.deepEqual(launch.to,R.Pos.runway(0));
+   s.pieces[p.id][0].pos=launch.to;
+   assert.equal(moves(s,2,rules).length,1);
+   for(let dice=1;dice<=3;dice++){
+     const m=moves(s,dice,rules)[0];
+     assert.deepEqual(m.to,R.Pos.runway(dice));
+     assert.equal(m.capture,null);
+     assert.equal(m.path.length,dice);
+   }
+   assert.deepEqual(moves(s,4,rules)[0].to,R.Pos.track(R.BOARD.track.startIndex[p.color]));
+ }
+ assert.ok(R.buildOccupancy(s).track.every(tile=>!Object.keys(tile).length));
+ s.turn='P1'; s.pieces.P2[0].pos=s.pieces.P2[1].pos=R.Pos.track(0);
+ rules.blockadePassThrough=false;
+ assert.equal(moves(s,5,rules).length,0);
+ assert.equal(moves(s,3,rules).length,1);
 });

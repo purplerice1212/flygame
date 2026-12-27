@@ -182,7 +182,7 @@
     })();
 
     const DEFAULT_RULES = {
-      takeoff:"even", extraTurnOnSix:true, tripleSixPenalty:false,
+      takeoff:"even", safeRunway:true, extraTurnOnSix:true, tripleSixPenalty:false,
       captureOnLand:true, stackEnabled:true, stackMovesTogether:false, blockadePassThrough:false,
       ownColorJump:{enabled:true,steps:4}, dashedFlight:{enabled:true,captureOnLanding:true},
       homeLaneExactEntry:false, finishExact:"exact", safeTiles:{start:true,list:[3,9,16,22,29,35,42,48]},
@@ -197,6 +197,7 @@
 
     const Pos = {
       base:(slot=0)=>({kind:'base',slot}),
+      runway:(idx)=>({kind:'runway',idx}),
       track:(idx)=>({kind:'track',idx}),
       home:(idx)=>({kind:'home',idx}),
       finished:()=>({kind:'finished'}),
@@ -301,6 +302,12 @@
         }
         if(pos.kind==='base'){
           if(canTakeoffWith(dice,rules)){
+            if(rules.safeRunway){
+              if(myPieces.some(pc=>pc.pos.kind==='runway' && pc.pos.idx===0)) return;
+              const to=Pos.runway(0);
+              moves.push({pieceIndex:i,kind:'takeoff',dice,from:pos,to,events:[],effects:[],capture:null,stack:[i],path:[to]});
+              return;
+            }
             const startIndexMap = BOARD?.track?.startIndex || {};
             const rawDestIdx = startIndexMap[player.color];
             if(typeof rawDestIdx!=='number' || Number.isNaN(rawDestIdx)){
@@ -350,6 +357,7 @@
         }
         const sim = simulateMove(player,pos,dice,rules,occ,{recordPath:true});
         if(sim && sim.legal){
+          if(sim.final.kind==='runway' && myPieces.some(pc=>Pos.isEqual(pc.pos,sim.final))) return;
           const allowStack=rules.stackEnabled!==false;
           const group=(allowStack && stackGroup)?stackGroup.slice():[i];
           if(sim.final && sim.final.kind==='track' && rules.stackEnabled===false){
@@ -383,7 +391,15 @@
         pathRecord.push(clone(pos));
       };
       while(remaining>0){
-        if(current.kind==='track'){
+        if(current.kind==='runway'){
+          if(current.idx<3) current=Pos.runway(current.idx+1);
+          else {
+            const start=BOARD.track.startIndex[player.color];
+            if(!rules.blockadePassThrough && isEnemyBlockade(start)) return {legal:false,reason:'blocked-by-enemy-stack',events};
+            current=Pos.track(start);
+          }
+          remaining--; stepsTaken++; recordPosition(current);
+        } else if(current.kind==='track'){
           if(current.idx===entryIdx){
             // 如有步數便可立即進入家路（經典）；若啟用精準入場則需剛好一步。
             const allowImmediateEntry = rules.homeLaneExactEntry ? (remaining===1) : (remaining>0);

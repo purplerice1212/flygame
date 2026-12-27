@@ -62,13 +62,34 @@ class BrowserRegression(unittest.TestCase):
         self.page.locator('#movables button').nth(index).click();self.page.clock.run_for(600)
     def fixture(self,js):
         self.page.evaluate('App.cancelPendingActions();App.state.dice=null;App.state.legalMoves=[];'+js+';App.redrawPieces();App.updateTurnUI();');self.page.clock.fast_forward(400)
+    def test_29_runway_and_turn_choices(self):
+        self.page.set_viewport_size(dict(width=390,height=844))
+        self.start(4)
+        self.assertEqual(self.page.locator('[data-runway-slot]').count(),16)
+        self.dice(6)
+        self.assertEqual(self.page.locator('.ready-plane').count(),4)
+        self.move()
+        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos'),dict(kind='runway',idx=0))
+        self.dice(2)
+        self.assertEqual(self.page.locator('.ready-plane').count(),1)
+        self.assertNotIn('可起飛',self.page.inner_text('#flight-turn'))
+        self.move()
+        self.fixture("App.state.turn='P1'")
+        self.dice(2)
+        status=self.page.inner_text('#flight-turn')
+        for text in ['紅隊','擲到 2 點','可起飛 2、3、4 號','可行 1 號']:
+            self.assertIn(text,status)
+        self.page.locator('.playfield').screenshot(path=str(OUT/'mixed-choices.png'))
+        self.move()
+        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'track')
+
     def test_01_mouse_move_and_undo(self):
         self.start();self.dice(2);self.assertGreater(self.page.locator('#movables button').count(),0);self.move()
-        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'track')
+        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'runway')
         self.page.locator('#btn-undo').click();self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'base');self.assertEqual(self.page.evaluate('App.state.dice'),2)
     def test_02_keyboard_loop(self):
         self.start();self.page.evaluate('Math.random=()=>0.2');self.page.keyboard.press('Space');self.page.keyboard.press('1');self.page.clock.run_for(600)
-        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'track');self.page.keyboard.press('u');self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'base')
+        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'runway');self.page.keyboard.press('u');self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'base')
     def test_03_animation_cannot_mutate_restarted_game(self):
         self.page.emulate_media(reduced_motion='no-preference');self.start();self.dice(2);self.page.locator('#movables button').first.click()
         self.assertTrue(self.page.evaluate('App.state.animating'));self.page.locator('#btn-restart').click();self.page.clock.run_for(1600)
@@ -238,7 +259,7 @@ class BrowserRegression(unittest.TestCase):
         self.assertFalse(self.page.evaluate('App.state.pendingExtraTurn'))
         self.page.evaluate('App.state.rules.turnTimerSec=0;App.clearTurnTimer()')
         self.dice(2);self.move()
-        self.assertEqual(self.page.evaluate('App.state.pieces.P2[0].pos.kind'),'track')
+        self.assertEqual(self.page.evaluate('App.state.pieces.P2[0].pos.kind'),'runway')
 
     def test_20_entry_page_and_touch_controls(self):
         self.context.close()
@@ -248,7 +269,7 @@ class BrowserRegression(unittest.TestCase):
         else:self.page.goto(self.url.replace('skybound_flight_chess_interface.html','index.html'),wait_until='load')
         self.page.locator('#btn-start').tap();self.page.clock.run_for(400)
         self.page.evaluate('Math.random=()=>0.2');self.page.locator('#btn-roll').tap();self.page.locator('#movables button').first.tap();self.page.clock.run_for(600)
-        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'track')
+        self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'runway')
         self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'),390)
         self.page.locator(".tips summary").tap()
         self.assertIn('觸控、滑鼠、鍵盤皆可',self.page.locator('#hint-card').inner_text())
@@ -263,7 +284,7 @@ class BrowserRegression(unittest.TestCase):
         self.page.locator('#btn-settings').click()
         with self.page.expect_download() as download:self.page.locator('#btn-export').click()
         exported=OUT/'storage-failure-backup.json';download.value.save_as(exported)
-        self.assertEqual(json.loads(exported.read_text())['state']['pieces']['P1'][0]['pos']['kind'],'track')
+        self.assertEqual(json.loads(exported.read_text())['state']['pieces']['P1'][0]['pos']['kind'],'runway')
         self.page.locator('#dialog-settings button[value="cancel"]').click()
         self.page.evaluate('Storage.prototype.setItem=window.__setItem;App.saveGame()')
         self.assertEqual(self.page.locator('#save-status').get_attribute('data-state'),'saved')
@@ -392,7 +413,7 @@ class BrowserRegression(unittest.TestCase):
         self.assertIn('3 號',self.page.inner_text('#forecast'))
         self.page.click('#confirm-flight')
         self.page.clock.run_for(1000)
-        self.assertEqual(self.page.evaluate('App.state.pieces.P1[2].pos.kind'),'track')
+        self.assertEqual(self.page.evaluate('App.state.pieces.P1[2].pos.kind'),'runway')
         self.page.click('#btn-replay-last')
         self.page.clock.run_for(400)
         self.assertTrue(self.page.is_visible('#replay-label'))

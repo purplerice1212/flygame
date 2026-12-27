@@ -1035,6 +1035,7 @@
         if(hasValue){ select.value=raw; }
       };
       setRadio('takeoff', rules.takeoff||'even');
+      setCheckbox('safeRunway',rules.safeRunway!==false);
       setNumber('takeoffAdvanceSteps', Math.max(0, parseInt(rules.takeoffAdvanceSteps ?? 1,10)||0));
       setCheckbox('extraTurnOnSix', rules.extraTurnOnSix!==false);
       setCheckbox('tripleSixPenalty', rules.tripleSixPenalty);
@@ -1063,7 +1064,7 @@
     readRulesFromForm(){
       const f=this.$.formSetup; const chk=n=>!!f.querySelector(`[name="${n}"]`)?.checked; const val=n=>f.querySelector(`[name="${n}"]:checked`)?.value; const num=(n,d)=>{const x=parseInt(f.querySelector(`[name="${n}"]`)?.value??d,10); return isNaN(x)?d:x;};
       return {
-        takeoff: val('takeoff')||'even', extraTurnOnSix:chk('extraTurnOnSix'), tripleSixPenalty:chk('tripleSixPenalty'),
+        safeRunway:chk('safeRunway'), takeoff: val('takeoff')||'even', extraTurnOnSix:chk('extraTurnOnSix'), tripleSixPenalty:chk('tripleSixPenalty'),
         captureOnLand:chk('captureOnLand'), stackEnabled:chk('stackEnabled'), stackMovesTogether:chk('stackMovesTogether'), blockadePassThrough:chk('blockadePassThrough'),
         ownColorJump:{enabled:chk('ownColorJumpEnabled'),steps:num('ownColorJumpSteps',4)}, dashedFlight:{enabled:chk('dashedFlightEnabled'),captureOnLanding:chk('captureOnFlight')},
         homeLaneExactEntry:chk('homeLaneExactEntry'), finishExact:(f.querySelector('[name="finishExact"]')?.value)||'exact',
@@ -1745,23 +1746,33 @@
         const x=cx+dx,y=cy+dy,w=baseSize,h=baseSize;
         const baseHex=ensureColor(color('--'+col),'#38bdf8');
         group.appendChild(el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:25,fill:withAlpha(baseHex,0.12),stroke:withAlpha(baseHex,0.65),'stroke-width':2}));
+        const slots=geom.bases[col];
+        const labelX=(slots[0].x+slots[3].x)/2, labelY=(slots[0].y+slots[3].y)/2;
         const tag=player?player.name:COLOR_LABELS[col]+'隊';
         const short=Array.from(tag).slice(0,9).join('')+(Array.from(tag).length>9?'…':'');
-        const text=el('text',{x,y,'text-anchor':'middle','dominant-baseline':'central','font-size':26,'font-weight':750,fill:'var(--fg)'},[document.createTextNode(markerSymbol(col)+'  '+short)]);
+        const text=el('text',{x:labelX,y:labelY,'text-anchor':'middle','dominant-baseline':'central','font-size':26,'font-weight':750,fill:'var(--fg)'},[document.createTextNode(markerSymbol(col)+'  '+short)]);
         group.appendChild(text);
         for(const sign of [-1,1]){
-          group.appendChild(el('path',{d:'M'+(x+sign*104)+' '+y+' h'+(sign*32),stroke:baseHex,'stroke-width':3,'stroke-linecap':'round'}));
+          group.appendChild(el('path',{d:'M'+(labelX+sign*92)+' '+labelY+' h'+(sign*20),stroke:baseHex,'stroke-width':3,'stroke-linecap':'round'}));
         }
         gGrid.appendChild(group);
-        if(text.getComputedTextLength()>194) text.setAttribute('font-size',Math.max(14,26*194/text.getComputedTextLength()));
+        if(text.getComputedTextLength()>174) text.setAttribute('font-size',Math.max(14,26*174/text.getComputedTextLength()));
         geom.bases[col].forEach(({x:sx,y:sy},i)=>{
           group.appendChild(el('circle',{cx:sx,cy:sy,r:slotRadius,fill:'var(--bg)',stroke:withAlpha(baseHex,0.65),'stroke-width':3}));
           group.appendChild(el('text',{x:sx,y:sy,'text-anchor':'middle','dominant-baseline':'central','font-size':22,fill:'var(--muted)','font-weight':600},[document.createTextNode(String(i+1))]));
         });
         const target=geom.track[startIdx[col]];
+        if(!this.state.rules.safeRunway) continue;
+        const [first,second]=geom.runway[col];
+        const shieldX=2*first.x-second.x, shieldY=2*first.y-second.y;
+        gRunways.appendChild(el('path',{transform:'translate('+shieldX+' '+shieldY+')',d:'M0 -17 L15 -11 V0 Q14 11 0 18 Q-14 11 -15 0 V-11Z',fill:withAlpha(baseHex,.18),stroke:baseHex,'stroke-width':4,opacity:player?1:0.3}));
         for(const [i,tile] of geom.runway[col].entries()){
-          const deg=Math.atan2(target.y-tile.y,target.x-tile.x)*180/Math.PI;
-          gRunways.appendChild(el('path',{'data-runway-col':col,'data-runway-slot':i,transform:'translate('+tile.x+' '+tile.y+') rotate('+deg+')',d:'M-6 -11 L5 0 L-6 11',stroke:baseHex,opacity:player?1:0.45,'stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));
+          const next=geom.runway[col][i+1]||target;
+          const deg=Math.atan2(next.y-tile.y,next.x-tile.x)*180/Math.PI;
+          const cell=el('g',{'data-runway-col':col,'data-runway-slot':i,transform:'translate('+tile.x+' '+tile.y+')',opacity:player?1:0.32});
+          cell.appendChild(el('rect',{x:-23,y:-23,width:46,height:46,rx:8,fill:withAlpha(baseHex,.2),stroke:baseHex,'stroke-width':2.5}));
+          cell.appendChild(el('path',{transform:'rotate('+deg+')',d:'M-12 -10 L-3 0 L-12 10 M2 -10 L11 0 L2 10',stroke:baseHex,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));
+          gRunways.appendChild(cell);
         }
       }
       gSpecials.appendChild(gRunways);
@@ -1788,7 +1799,7 @@
       layer.querySelectorAll('.ghost-path').forEach(node=>node.remove());
     },
     buildTaxiPath(color,outboundTargetTrackIndex){
-      const runway=(this.geom.runway&&this.geom.runway[color])||[];
+      const runway=this.state.rules.safeRunway?this.geom.runway[color]:[];
       const path=[];
       if(Array.isArray(runway)&&runway.length>0){
         runway.forEach(tile=>{ path.push({x:tile.x,y:tile.y}); });
@@ -1850,6 +1861,7 @@
       if(!move || !$('#choice').hidden || this.isAI(this.currentPlayer())) return;
       const playerColor=colorOverride||this.currentPlayer()?.color;
       if(!playerColor) return;
+      if(move.to?.kind==='runway' && move.kind==='takeoff') return;
       const coords=this.previewPath(playerColor,move);
       const points=coords.map(pt=>`${pt.x} ${pt.y}`);
       if(points.length<2) return;
@@ -1885,11 +1897,45 @@
       if(!Array.isArray(path)) return [];
       return path.map(p=>this.clonePosition(p)).filter(Boolean);
     },
+    showBoardTurn(player){
+      const bar=$('#flight-turn');
+      const {dice,legalMoves:moves,rules,pieces}=this.state;
+      const ai=this.isAI(player);
+      const team='var(--'+player.color+')';
+      bar.style.setProperty('--team',team);
+      bar.querySelector('strong').textContent=COLOR_LABELS[player.color]+'隊 · '+player.name+(ai?'（電腦）':'');
+      bar.querySelector('b').textContent=dice==null?(ai?'等緊電腦擲骰':'到你擲骰'):'擲到 '+dice+' 點';
+      const faces={even:'2、4、6',six:'6',fiveOrSix:'5、6'}[rules.takeoff];
+      const launch=[],walk=[];
+      for(const m of moves) (m.kind==='takeoff'?launch:walk).push(m.pieceIndex+1);
+      const firstBusy=pieces[player.id].some(pc=>pc.pos.kind==='runway' && pc.pos.idx===0);
+      const tip=bar.querySelector('span');
+      const actions=[];
+      if(launch.length) actions.push('可起飛 '+launch.join('、')+' 號');
+      if(walk.length) actions.push('可行 '+walk.join('、')+' 號');
+      if(!launch.length && pieces[player.id].some(pc=>pc.pos.kind==='base') && !this.state.bonusSelecting){
+        if(firstBusy) actions.push('跑道首格已佔用');
+        else if(!window.GameRules.canTakeoffWith(dice,rules)) actions.push('擲 '+faces+' 可起飛');
+      }
+      if(dice==null && firstBusy) actions[0]='安全跑道 · 先移走第 1 格嘅飛機';
+      if(launch.length && !walk.length && rules.safeRunway) actions.push('安全跑道第 1 格');
+      tip.textContent=dice==null?(actions.join(' · ')||'按點數前進'):(moves.length?'':'無棋可行 · ')+(actions.join(' · ')||'跳過回合');
+      for(const group of this.$.svg.querySelectorAll('[data-hangar]')){
+        group.classList.toggle('current-hangar',group.dataset.hangar===player.color);
+      }
+      for(const piece of this.$.gPieces.querySelectorAll(':scope > g[data-player]')){
+        const own=piece.dataset.player===String(player.id);
+        const possible=own && moves.some(m=>m.pieceIndex===Number(piece.dataset.index));
+        piece.classList.toggle('waiting-plane',moves.length>0 && !possible);
+        piece.classList.toggle('ready-plane',possible);
+      }
+    },
     highlightMovables(){
       const g=this.$.gHL; g.innerHTML='';
       const host=this.$.movables; host.innerHTML='';
       const player=this.currentPlayer(); if(!player) return;
 
+      this.showBoardTurn(player);
       host.closest('section').hidden=this.isAI(player);
       const mousePermitted=this.isInteractionPermitted('mouse');
       const keyboardPermitted=this.isInteractionPermitted('keyboard');
@@ -1942,14 +1988,15 @@
         const where=this.posToXY(player.color,pc.pos,idx,pc);
         if(!where) return;
         const hasMove=byPiece.has(idx);
-        if(!hasMove || this.isAI(player)) return;
+        if(!hasMove) return;
         const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');
         ring.setAttribute('cx',where.x);
         ring.setAttribute('cy',where.y);
         ring.setAttribute('r',pc.pos.kind==='base'?41:26);
         ring.setAttribute('fill','rgba(34,211,238,0.12)');
-        ring.setAttribute('stroke','var(--accent)');
-        ring.setAttribute('stroke-width','4');
+        ring.setAttribute('stroke','#ffffff');
+        ring.setAttribute('stroke-width','5');
+        if(this.isAI(player)){ g.appendChild(ring); return; }
         ring.style.cursor=mousePermitted?'pointer':'default';
         ring.addEventListener('click',(evt)=>{
           const usingMouse=isMouseLikeEvent(evt);
@@ -2038,7 +2085,8 @@
     },
     describeMove(move){
       const parts=[];
-      if(move.kind==='takeoff') parts.push('起飛');
+      if(move.kind==='takeoff') parts.push(move.to?.kind==='runway'?'起飛到安全跑道':'起飛');
+      else if(move.to?.kind==='runway') parts.push('行到跑道第 '+(move.to.idx+1)+' 格');
       else if(typeof move.dice==='number') parts.push(`前進 ${move.dice}`);
       if(Array.isArray(move.stack) && move.stack.length>1) parts.push(`疊子×${move.stack.length}`);
       if(move.events){
@@ -2057,6 +2105,7 @@
     },
     posToXY(color,pos,pieceIndex=null,piece=null){
       if(!pos || !this.geom?.home?.[color]) return null;
+      if(pos.kind==='runway') return this.geom.runway[color][pos.idx];
       if(pos.kind==='track') return this.geom.track[pos.idx];
       if(pos.kind==='home') return this.geom.home[color][pos.idx];
       if(pos.kind==='base'){
@@ -2868,6 +2917,7 @@
         const entry=BOARD.homeLane.entryIndex[color];
         const homeLen=BOARD.homeLane.length;
         if(pos.kind==='finished') return 0;
+        if(pos.kind==='runway') return 4-pos.idx+distToFinish(color,window.GameRules.Pos.track(BOARD.track.startIndex[color]));
         if(pos.kind==='home') return Math.max(0,(homeLen-1-pos.idx));
         if(pos.kind==='track'){
           const dToEntry=((entry-pos.idx)%trackLength+trackLength)%trackLength;
@@ -2876,7 +2926,7 @@
         if(pos.kind==='base'){
           const start=BOARD.track.startIndex[color];
           const startDist=distToFinish(color,window.GameRules.Pos.track(start));
-          return startDist+1;
+          return startDist+(rules.safeRunway?5:1);
         }
         return 0;
       };

@@ -68,6 +68,7 @@ const Moments=(()=>{
     app.applyMove(move,source,true);
   }
   function destination(to){
+    if(to.kind==='runway') return '安全跑道第 '+(to.idx+1)+' 格';
     return to.kind==='track'?'外圈 #'+to.idx:to.kind==='home'?'家路第 '+(to.idx+1)+' 格':'終點';
   }
   function preview(move,source){
@@ -98,6 +99,11 @@ const Moments=(()=>{
   }
   function route(move,color,replay){
     const coords=app.previewPath(color,move);
+    if(move.to?.kind==='runway' && move.kind==='takeoff' && !replay){
+      const last=coords.at(-1);
+      svg('circle',{cx:last.x,cy:last.y,r:26,fill:'none',stroke:'white','stroke-width':5});
+      return;
+    }
     if(coords.length<2) return;
     const d='M'+coords.map(p=>p.x+' '+p.y).join(' L');
     const ink='#08172c', glow=colors[color];

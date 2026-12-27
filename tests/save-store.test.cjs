@@ -113,3 +113,11 @@ test('finished positions restore a consistent winner and exclude completed playe
  const a=snapshot();a.pieces.P1.forEach(pc=>pc.pos=R.Pos.finished());a.finishOrder=['P1'];const b=Store.pack(a,R).state;assert.equal(b.winner,'P1');assert.equal(b.turn,'P2');assert.equal(b.disabledColors.P1,true);
 });
 test('corrupt data never changes the valid source object',()=>{const a=snapshot(),before=JSON.stringify(a);Store.pack(a,R);assert.equal(JSON.stringify(a),before);});
+test('runway positions round trip and out-of-range cells are rejected',()=>{
+ const s=snapshot();s.pieces.P1[0].pos=R.Pos.runway(3);
+ const saved=Store.parse(JSON.stringify(Store.pack(s,R)),R).state;
+ assert.deepEqual(saved.pieces.P1[0].pos,R.Pos.runway(3));
+ assert.equal(saved.rules.safeRunway,true);
+ s.pieces.P1[0].pos=R.Pos.runway(4);
+ assert.throws(()=>Store.pack(s,R));
+});

@@ -19,7 +19,7 @@ test('reject incompatible game metadata',()=>{
 });
 test('runway markers do not cover takeoff tiles or parked aircraft',()=>{
  const geom=Geometry.create(board),distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
- for(const color of Geometry.COLORS){const taxi=geom.runway[color];assert.equal(taxi.length,2);const start=geom.track[board.track.startIndex[color]];for(const marker of taxi){assert.ok(distance(marker,start)>36,color+' taxi overlaps takeoff');for(const slot of geom.bases[color])assert.ok(distance(marker,slot)>36,color+' taxi overlaps aircraft');}assert.ok(distance(taxi[0],taxi[1])>26,color+' taxi markers overlap');}
+ for(const color of Geometry.COLORS){const taxi=geom.runway[color];assert.equal(taxi.length,4);const start=geom.track[board.track.startIndex[color]];for(const marker of taxi){assert.ok(distance(marker,start)>36,color+' taxi overlaps takeoff');for(const slot of geom.bases[color])assert.ok(distance(marker,slot)>36,color+' taxi overlaps aircraft');}assert.ok(distance(taxi[0],taxi[1])>26,color+' taxi markers overlap');}
 });
 test('SVG anchor drift, overlapping cells and missing base positions are rejected',()=>{
  let g=Geometry.create(board);g.track[0].x+=5;assert.equal(Geometry.validate(g,board).ok,false);
@@ -59,16 +59,18 @@ test('every plain movement path agrees with adjacent rendered cells, including h
   }
  }
 });
-test('hangar rows align and both runway arrows point straight to takeoff',()=>{
+test('hangar rows align and runway cells connect to the correct start',()=>{
  const geom=Geometry.create(board);
  for(const color of Geometry.COLORS){
    const [a,b,c,d]=geom.bases[color];
    assert.equal(a.y,b.y); assert.equal(c.y,d.y);
    assert.equal(a.x,c.x); assert.equal(b.x,d.x);
    assert.ok(b.x-a.x>82 && c.y-a.y>82);
-   const [far,near]=geom.runway[color], start=geom.track[board.track.startIndex[color]];
-   const dx=near.x-far.x, dy=near.y-far.y;
-   assert.equal(dx*(start.y-near.y)-dy*(start.x-near.x)+0,0);
-   assert.ok(dx*(start.x-near.x)+dy*(start.y-near.y)>0);
+   const lane=geom.runway[color], start=geom.track[board.track.startIndex[color]];
+   for(const [i,p] of lane.entries()){
+     const next=lane[i+1]||start;
+     assert.ok(p.x===next.x || p.y===next.y);
+     assert.ok([56,66].includes(Math.hypot(p.x-next.x,p.y-next.y)));
+   }
  }
 });

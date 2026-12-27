@@ -43,7 +43,7 @@ body[data-theme=light] #moments:enabled{color:#085a73}
   #replay-label{font-size:12px}
 }
 @media(min-width:901px){
-  #view-game .board-wrap{position:sticky;top:10px}
+  #view-game .playfield{position:sticky;top:10px}
 }
 #winning-route{display:flex;align-items:center;justify-content:space-between;background:#09182c;border-radius:12px;padding:0 12px;color:#eff7ff;font-size:14px;margin:10px 0}
 #winning-route svg{width:116px}
@@ -73,3 +73,15 @@ body[data-theme=light] #moments:enabled{color:#085a73}
 .board-wrap svg:is(.board,#route){transform:scale(1.11)}
 .board-wrap .board .plane-number{fill:#fff;stroke:#09182c;stroke-width:6;font-weight:850;text-shadow:none}
 .board .tile-chevron-group{opacity:.8}
+.playfield{width:100%;min-width:0;max-width:max(460px,calc(100dvh - 155px));justify-self:center}
+.playfield .board-wrap{margin:auto;max-width:100%}
+#flight-turn{background:var(--card);border:1px solid var(--team);border-left-width:5px;border-radius:13px;margin-bottom:8px;padding:8px 13px;font-size:clamp(14px,2vw,17px);line-height:1.4}
+#flight-turn div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#flight-turn strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#flight-turn b{background:var(--team);color:#071428;padding:2px 10px;border-radius:7px;white-space:nowrap}
+#flight-turn span{display:block;margin-top:3px;font-size:.94em}
+.current-hangar>rect:first-child{stroke-width:6;stroke-opacity:1}
+.waiting-plane{opacity:.48}
+.ready-plane>circle:first-child{stroke-width:5}
+#layer-highlights circle{filter:drop-shadow(0 0 4px #041022)}
+@media(max-width:900px){.playfield{max-width:100%}}
