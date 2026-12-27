@@ -70,8 +70,8 @@ body[data-theme=light] #moments:enabled{color:#085a73}
 /* Keep the route map optional. The selected move uses a separate overlay. */
 .board:not(.map-lines) :is(.flight-paths,.portal-paths){display:none}
 .board .flight-paths path{stroke-dasharray:8 7;stroke-width:3}
-.board-wrap svg:is(.board,#route){transform:scale(1.11)}
-.board-wrap .board .plane-number{fill:#fff;stroke:#09182c;stroke-width:6;font-weight:850;text-shadow:none}
+.board-wrap svg:is(.board,#route){transform:none}
+.board-wrap .board .plane-number{fill:#fff;stroke:#09182c;stroke-width:7;font-weight:800;text-shadow:none}
 .board .tile-chevron-group{opacity:.8}
 .playfield{width:100%;min-width:0;max-width:max(460px,calc(100dvh - 155px));justify-self:center}
 .playfield .board-wrap{margin:auto;max-width:100%}
@@ -81,7 +81,7 @@ body[data-theme=light] #moments:enabled{color:#085a73}
 #flight-turn b{background:var(--team);color:#071428;padding:2px 10px;border-radius:7px;white-space:nowrap}
 #flight-turn span{display:block;margin-top:3px;font-size:.94em}
 .current-hangar>rect:first-child{stroke-width:6;stroke-opacity:1}
-.waiting-plane{opacity:.48}
+.waiting-plane{opacity:.76}
 .ready-plane>circle:first-child{stroke-width:5}
 #layer-highlights circle{filter:drop-shadow(0 0 4px #041022)}
 @media(max-width:900px){.playfield{max-width:100%}}
@@ -96,3 +96,14 @@ body[data-theme=light] #moments:enabled{color:#085a73}
 @media(min-width:580px) and (max-width:900px){
   #view-game .playfield{max-width:clamp(350px,calc(100dvh - 435px),100%)}
 }
+#preset-options .battle{grid-column:1/-1}
+#preset-options .battle .preset-title{font-size:18px}
+#board-window{width:100%;aspect-ratio:1;overflow:hidden;border-radius:16px}
+#board-window.zoomed{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#board-window.zoomed .board-wrap{width:180%;max-width:none}
+#flight-turn strong{flex:1}
+#zoom-board{color:var(--fg);background:var(--bg);font:inherit;font-weight:700;border:1px solid var(--muted);border-radius:8px;padding:5px 10px;cursor:pointer}
+#zoom-board[aria-pressed=true]{border-color:var(--team)}
+#flight-turn span{font-size:1em}
+#view-game .board .plane-number{fill:#fff;stroke:#071425;text-shadow:none;paint-order:stroke}
+@media(max-width:380px){#flight-turn{padding:6px 8px}#flight-turn div{gap:5px}#flight-turn b{padding:3px 6px}}

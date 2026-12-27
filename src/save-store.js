@@ -41,6 +41,7 @@
   function rules(input,defaults){
     const source=input==null?{}:record(input,'規則');
     const out=JSON.parse(JSON.stringify(defaults));
+    out.returnLeaderOnTripleSix=bool(source.returnLeaderOnTripleSix,false);
     out.safeRunway=bool(source.safeRunway,true);
     const booleans=['extraTurnOnSix','tripleSixPenalty','captureOnLand','stackEnabled','stackMovesTogether','blockadePassThrough','homeLaneExactEntry','undoEnabled'];
     booleans.forEach(key=>{out[key]=bool(source[key],out[key]);});

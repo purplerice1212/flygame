@@ -174,14 +174,7 @@
         if(!target) return;
         if(target.name==='preset'){
           const value=target.value||'custom';
-          if(value==='custom'){
-            this.state.rules = this.cloneDefaultRules(this.readRulesFromForm());
-            this.applyBoardDefaultsToRules();
-            this.populateRulesForm(this.state.rules);
-            this.updateSpecialsLegend();
-          }else{
-            this.applyPreset(value);
-          }
+          this.applyPreset(value);
           return;
         }
         if(this.$.rulesAdvanced && this.$.rulesAdvanced.contains(target)){
@@ -191,6 +184,16 @@
           this.applyBoardDefaultsToRules();
           this.updateSpecialsLegend();
         }
+      });
+      $('#zoom-board').addEventListener('click',()=>{
+        const frame=$('#board-window');
+        const zoom=frame.classList.toggle('zoomed');
+        const button=$('#zoom-board');
+        button.setAttribute('aria-pressed',String(zoom));
+        button.textContent=zoom?'縮細':'放大';
+        const team=this.currentPlayer()?.color;
+        frame.scrollLeft=zoom && ['blue','yellow'].includes(team)?frame.scrollWidth:0;
+        frame.scrollTop=zoom && ['green','yellow'].includes(team)?frame.scrollHeight:0;
       });
       this.$.btnQuick.addEventListener('click',()=>{
         const radios=this.$.formSetup?.querySelectorAll('input[name="preset"]');
@@ -463,6 +466,7 @@
       this._resizeTimer=setTimeout(()=>{
         this.bootstrapBoard();
         this.redrawPieces();
+        if(this.state.view==='game') this.highlightMovables();
         this._resizeTimer=null;
       },160);
     },
@@ -964,7 +968,8 @@
       this.updateBoardOverlay();
     },
     applyPreset(name){
-      if(name==='classic') this.state.rules=this.cloneDefaultRules({takeoff:'six',takeoffAdvanceSteps:0,tripleSixPenalty:true,specials:{enabled:false,portalLimit:1,portalBypassBlockade:true}});
+      if(name==='battle') this.state.rules=this.cloneDefaultRules({finishExact:'bounceBack',tripleSixPenalty:true,returnLeaderOnTripleSix:true});
+      else if(name==='classic') this.state.rules=this.cloneDefaultRules({takeoff:'six',takeoffAdvanceSteps:0,tripleSixPenalty:true,specials:{enabled:false,portalLimit:1,portalBypassBlockade:true}});
       else if(name==='fast') this.state.rules=this.cloneDefaultRules({takeoff:'fiveOrSix',animSpeed:'fast',finishExact:'bounceBack'});
       else if(name==='family') this.state.rules=this.cloneDefaultRules({takeoff:'even',captureOnLand:false,finishExact:'bounceBack',ownColorJump:{enabled:false,steps:4},dashedFlight:{enabled:false,captureOnLanding:false},specials:{enabled:false,portalLimit:1,portalBypassBlockade:true}});
       else this.state.rules=this.cloneDefaultRules();
@@ -973,12 +978,8 @@
       this.updateSpecialsLegend();
     },
     setDefaultRules(){
-      this.state.rules = this.cloneDefaultRules();
-      this.applyBoardDefaultsToRules();
-      this.populateRulesForm(this.state.rules);
-      this.updateSpecialsLegend();
-      const custom=this.$?.formSetup?.querySelector('input[name="preset"][value="custom"]');
-      if(custom) custom.checked=true;
+      this.$.formSetup.querySelector('input[name="preset"][value="battle"]').checked=true;
+      this.applyPreset('battle');
       if(this.$?.rulesAdvanced){
         this.$.rulesAdvanced.open=false;
         this.updateRulesAdvancedSummary();
@@ -1157,7 +1158,7 @@
       this.state.disabledColors={};
       this.state.finishedSlots={};
       this.updateControlAssignments();
-      const preset=(this.$.formSetup.querySelector('input[name="preset"]:checked')?.value)||'custom';
+      const preset=(this.$.formSetup.querySelector('input[name="preset"]:checked')?.value)||'battle';
       if(preset==='custom'){ this.state.rules = this.cloneDefaultRules(this.readRulesFromForm()); this.applyBoardDefaultsToRules(); this.populateRulesForm(this.state.rules); }
       else { this.applyPreset(preset); }
       const pieceCount=window.GameRules.BOARD.bases.perPlayer||1;
@@ -1187,6 +1188,7 @@
       this.setButtonDisabled(this.$.btnContinue,false);
     },
     toGame(){
+      if($('#board-window').classList.contains('zoomed')) $('#zoom-board').click();
       this.state.view='game';
       if(this.$?.rulesAdvanced){
         this.$.rulesAdvanced.open=false;
@@ -1294,6 +1296,18 @@
       this.updateSpecialsLegend();
     },
 
+    leadingPlane(player){
+      const {track}=window.GameRules.BOARD;
+      const start=track.startIndex[player.color];
+      let best=-1,progress=-Infinity;
+      this.state.pieces[player.id].forEach(({pos},i)=>{
+        if(pos.kind==='finished'||pos.kind==='base') return;
+        const score=pos.kind==='home'?track.length+pos.idx:
+          pos.kind==='runway'?pos.idx-4:(pos.idx-start+track.length)%track.length;
+        if(score>progress){progress=score;best=i;}
+      });
+      return best;
+    },
     rollDice(source='system'){
       if(this.state.view!=='game'){ return; }
       if(!this.isInteractionPermitted(source)){ this.handleBlockedInteraction(source); return; }
@@ -1316,7 +1330,17 @@
       if(value===6){ this.state.consecutiveSixes[pid]=prev+1; }
       else { this.state.consecutiveSixes[pid]=0; }
       if(value===6 && this.state.rules?.tripleSixPenalty && this.state.consecutiveSixes[pid]>=3){
-        this.log(`${label} 連續三次擲出 6，被判失去回合`,{color});
+        let message=label+' 連續三次擲出 6，失去回合';
+        if(this.state.rules.returnLeaderOnTripleSix){
+          const leader=this.leadingPlane(player);
+          if(leader>=0){
+            this.state.pieces[pid][leader].pos=window.GameRules.Pos.base(leader);
+            this.redrawPieces();
+            message+='，'+(leader+1)+' 號返機庫';
+          }
+        }
+        this.log(message,{color});
+        this.showToast(message,2400);
         this.state.consecutiveSixes[pid]=0;
         this.state.dice=null;
         this.$.diceOut.textContent='–';
@@ -1346,7 +1370,7 @@
     // --------- Board Rendering ---------
 
     bootstrapBoard(){
-      const svg=this.$.svg; const W=1000,H=1000; svg.setAttribute('viewBox',`0 0 ${W} ${H}`); const cx=W/2,cy=H/2,r=380;
+      const svg=this.$.svg; const W=1000,H=1000; svg.setAttribute('viewBox','56 56 888 888'); const cx=W/2,cy=H/2,r=380;
       const gBack=this.$.gBack,gGrid=this.$.gGrid,gTiles=this.$.gTiles,gSpecials=this.$.gSpecials,gHud=this.$.gHud,gPieces=this.$.gPieces,gHL=this.$.gHL;
       if(gBack) gBack.innerHTML='';
       if(gGrid) gGrid.replaceChildren();
@@ -1617,10 +1641,12 @@
         if(specialEntry) tooltipCandidates.push(tooltipFor(specialEntry));
         if(isSafeExtra) tooltipCandidates.push(tooltipFor({type:'safe'}));
         if(startColor) tooltipCandidates.push(tooltipFor({type:'start',color:startColor}));
-        if(jumpCol) tooltipCandidates.push(tooltipFor({type:'jump',color:jumpCol}));
+        const entryColor=entryIndexByColor[i];
+        if(entryColor) tooltipCandidates.push(COLOR_LABELS[entryColor]+'隊終點直路入口，不跳格');
+        else if(jumpCol && this.state.rules.ownColorJump.enabled) tooltipCandidates.push(tooltipFor({type:'jump',color:jumpCol}));
         const tooltipText=tooltipCandidates.find(Boolean);
         if(tooltipText){
-          gIcon.appendChild(el('title',{},[document.createTextNode(tooltipText)]));
+          gTile.prepend(el('title',{},[document.createTextNode(tooltipText)]));
         }
         chevronData.push({x,y,angle:tangent,idx:i});
         const normDeg=(tangent*180/Math.PI+360)%360;
@@ -1750,13 +1776,10 @@
         const labelX=(slots[0].x+slots[3].x)/2, labelY=(slots[0].y+slots[3].y)/2;
         const tag=player?player.name:COLOR_LABELS[col]+'隊';
         const short=Array.from(tag).slice(0,9).join('')+(Array.from(tag).length>9?'…':'');
-        const text=el('text',{x:labelX,y:labelY,'text-anchor':'middle','dominant-baseline':'central','font-size':26,'font-weight':750,fill:'var(--fg)'},[document.createTextNode(markerSymbol(col)+'  '+short)]);
+        const text=el('text',{x:labelX,y:labelY,'text-anchor':'middle','dominant-baseline':'central','font-size':32,'font-weight':750,fill:'var(--fg)'},[document.createTextNode(markerSymbol(col)+'  '+short)]);
         group.appendChild(text);
-        for(const sign of [-1,1]){
-          group.appendChild(el('path',{d:'M'+(labelX+sign*92)+' '+labelY+' h'+(sign*20),stroke:baseHex,'stroke-width':3,'stroke-linecap':'round'}));
-        }
         gGrid.appendChild(group);
-        if(text.getComputedTextLength()>174) text.setAttribute('font-size',Math.max(14,26*174/text.getComputedTextLength()));
+        if(text.getComputedTextLength()>224) text.setAttribute('font-size',Math.max(14,32*224/text.getComputedTextLength()));
         geom.bases[col].forEach(({x:sx,y:sy},i)=>{
           group.appendChild(el('circle',{cx:sx,cy:sy,r:slotRadius,fill:'var(--bg)',stroke:withAlpha(baseHex,0.65),'stroke-width':3}));
           group.appendChild(el('text',{x:sx,y:sy,'text-anchor':'middle','dominant-baseline':'central','font-size':22,fill:'var(--muted)','font-weight':600},[document.createTextNode(String(i+1))]));
@@ -2229,11 +2252,11 @@
           token.setAttribute('height',24);
           wrapper.appendChild(token);
           const label=document.createElementNS(SVG_NS,'text');
-          label.setAttribute('x',parked?27:16);
-          label.setAttribute('y',parked?23:15);
+          label.setAttribute('x',parked?28:15);
+          label.setAttribute('y',parked?22:14);
           label.setAttribute('text-anchor','middle');
           label.setAttribute('dominant-baseline','middle');
-          label.setAttribute('font-size',parked?23:17);
+          label.setAttribute('font-size',parked?31:25);
           label.setAttribute('class','plane-number');
           label.setAttribute('aria-hidden','true');
           label.textContent=String(idx+1);

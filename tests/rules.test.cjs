@@ -165,3 +165,15 @@ test('private four-cell runways protect all colours until they join the main tra
  assert.equal(moves(s,5,rules).length,0);
  assert.equal(moves(s,3,rules).length,1);
 });
+test('home turn takes priority over own-colour jump with all specials on',()=>{
+ const s=state(4);
+ for(const p of s.players){
+   s.turn=p.id;
+   const entry=R.BOARD.homeLane.entryIndex[p.color];
+   s.pieces[p.id][0].pos=R.Pos.track(entry-1);
+   const landing=moves(s,1,R.DEFAULT_RULES)[0];
+   assert.deepEqual(landing.to,R.Pos.track(entry));
+   s.pieces[p.id][0].pos=landing.to;
+   assert.deepEqual(moves(s,1,R.DEFAULT_RULES)[0].to,R.Pos.home(0));
+ }
+});

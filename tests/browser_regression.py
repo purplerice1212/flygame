@@ -83,6 +83,28 @@ class BrowserRegression(unittest.TestCase):
         self.move()
         self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'track')
 
+    def test_30_battle_default_zoom_and_penalty(self):
+        p=self.page
+        p.set_viewport_size(dict(width=390,height=844))
+        self.assertTrue(p.is_checked('[name=preset][value=battle]'))
+        p.locator('#preset-options').screenshot(path=str(OUT/'battle-options.png'))
+        p.click('#btn-start')
+        p.clock.run_for(400)
+        r=p.evaluate('App.state.rules')
+        self.assertTrue(r['safeRunway'] and r['specials']['enabled'] and r['tripleSixPenalty'] and r['returnLeaderOnTripleSix'])
+        self.assertEqual((r['takeoff'],r['finishExact']),('even','bounceBack'))
+        self.dice(2)
+        p.locator('.playfield').screenshot(path=str(OUT/'battle-board.png'))
+        p.click('#zoom-board')
+        self.assertTrue(p.evaluate("document.querySelector('#board-window').scrollWidth>innerWidth"))
+        p.locator('.playfield').screenshot(path=str(OUT/'battle-zoom.png'))
+        p.click('#zoom-board')
+        self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'),390)
+        self.fixture("App.state.pieces.P1[0].pos=GameRules.Pos.track(8);App.state.pieces.P1[1].pos=GameRules.Pos.home(3);App.state.pieces.P1[2].pos=GameRules.Pos.finished();App.state.consecutiveSixes.P1=2")
+        self.dice(6)
+        self.assertEqual(p.evaluate('App.state.pieces.P1.map(pc=>pc.pos.kind)'),['track','base','finished','base'])
+        self.assertEqual(p.evaluate('App.state.turn'),'P2')
+        self.assertTrue(p.evaluate("JSON.parse(localStorage.getItem('ac_save_v1')).state.rules.returnLeaderOnTripleSix"))
     def test_01_mouse_move_and_undo(self):
         self.start();self.dice(2);self.assertGreater(self.page.locator('#movables button').count(),0);self.move()
         self.assertEqual(self.page.evaluate('App.state.pieces.P1[0].pos.kind'),'runway')

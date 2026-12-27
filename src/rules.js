@@ -486,6 +486,7 @@
         jumpEnabled &&
         current.kind==='track' &&
         playerColor &&
+        current.idx!==BOARD.homeLane.entryIndex[playerColor] &&
         isOwnJumpTile(playerColor,current.idx)
       ){
         const target = mod(current.idx + jumpDistance, BOARD.track.length);
