@@ -36,13 +36,15 @@
     for(const color of COLORS){
       home[color]=HOME[color].map(([r,c],idx)=>({...at(r,c),idx}));
       const center=at(...BASE_CENTERS[color]);baseCenters[color]=center;
-      const delta=CELL*1.15;
-      bases[color]=[{x:center.x-delta,y:center.y-delta},{x:center.x-delta,y:center.y+delta},{x:center.x+delta,y:center.y-delta},{x:center.x+delta,y:center.y+delta}];
+      const delta=72;
+      bases[color]=[{x:center.x-delta,y:center.y-delta},{x:center.x+delta,y:center.y-delta},{x:center.x-delta,y:center.y+delta},{x:center.x+delta,y:center.y+delta}];
       finishedSlots[color]=[{x:center.x-24,y:center.y-24},{x:center.x-24,y:center.y+24},{x:center.x+24,y:center.y-24},{x:center.x+24,y:center.y+24}];
       const startIdx=board?.track?.startIndex?.[color]??COLORS.indexOf(color)*13;
       runwayEntry[color]=startIdx;
       const start=track[startIdx];
-      runway[color]=[0.50,0.65].map(t=>({x:center.x+(start.x-center.x)*t,y:center.y+(start.y-center.y)*t}));
+      // The runway is perpendicular to the track and ends at the takeoff cell.
+      const [dr,dc]=[[1,0],[0,-1],[-1,0],[0,1]][COLORS.indexOf(color)];
+      runway[color]=[68,40].map(d=>({x:start.x-dc*d,y:start.y-dr*d}));
     }
     const geometry={schema:'flight-chess-cross-grid-v1',gridSize:GRID_SIZE,cellSize:CELL,tileSize:TILE_SIZE,baseSize:BASE_SIZE,baseRadius:BASE_SIZE/2,center:{x:CENTER,y:CENTER},track,home,bases,baseCenters,finishedSlots,runway,runwayEntry};
     const report=validate(geometry,board);

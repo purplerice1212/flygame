@@ -97,7 +97,7 @@ const Moments=(()=>{
     return node;
   }
   function route(move,color,replay){
-    const coords=app.resolveMovePath(color,move,move.pieceIndex);
+    const coords=app.previewPath(color,move);
     if(coords.length<2) return;
     const d='M'+coords.map(p=>p.x+' '+p.y).join(' L');
     const ink='#08172c', glow=colors[color];

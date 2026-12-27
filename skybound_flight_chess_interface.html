@@ -252,9 +252,9 @@
           <div class="legend-group">
             <h4>路徑</h4>
             <ul class="legend-list">
-              <li><span class="legend-icon legend-icon-start">START</span>起飛格：顏色＋形狀辨識，沿跑道出發</li>
-              <li><span class="legend-icon legend-icon-direction">➜</span>順時針箭頭：標示主要行進方向</li>
-              <li><span class="legend-icon legend-icon-safe">◎</span>雙圈：安全格，不可被吃</li>
+              <li><span class="legend-icon legend-icon-start">»</span>起飛格：跟機庫雙箭嘴起飛，沿外圈順時針行</li>
+              <li><span class="legend-icon legend-icon-direction">➜</span>單箭嘴指向中央終點，抵達後原機位會顯示旗仔</li>
+              <li><span class="legend-icon legend-icon-safe">🛡</span>盾牌：安全格，不可被吃</li>
             </ul>
           </div>
           <div class="legend-group">
@@ -262,8 +262,8 @@
             <ul class="legend-list">
               <li><span class="legend-icon">⤴️</span>自色跳格：落在自色入口時向前跳躍（預設 +4 格）</li>
               <li><span class="legend-icon">🪂</span>虛線飛行：沿虛線飛至目的地，可依規則決定是否吃子</li>
-              <li><span class="legend-icon">🌀</span>傳送門：瞬移至配對點（每次落地最多 1 次）</li>
-              <li><span class="legend-icon">🎲</span>增壓：獲得額外擲骰機會</li>
+              <li><span class="legend-icon">A/B</span>傳送門：瞬移至配對點（每次落地最多 1 次）</li>
+              <li><span class="legend-icon">⚡</span>增壓：獲得額外擲骰機會</li>
               <li><span class="legend-icon">⚠️</span>亂流：下回合停飛一輪</li>
             </ul>
           </div>
@@ -288,6 +288,7 @@
           <option value="custom">自訂：依玩家卡片設定</option>
         </select>
       </label>
+      <label><input type="checkbox" id="map-lines"> 顯示全部飛線及傳送門連線</label>
       <label><input id="board-debug" type="checkbox"> 顯示棋格編號／座標中心</label>
       <div class="row save-controls"><button class="btn" id="btn-export" type="button">匯出存檔</button><button class="btn" id="btn-import" type="button">匯入存檔</button><input id="save-import" type="file" accept="application/json,.json" hidden aria-label="選擇存檔 JSON"></div>
       <div class="dialog-feedback feedback-host" role="status" aria-live="polite"></div>

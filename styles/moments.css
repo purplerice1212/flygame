@@ -67,3 +67,9 @@ body[data-theme=light] #moments:enabled{color:#085a73}
   #dialog-victory #ticket{margin:6px auto;max-width:280px}
   #dialog-victory form>.row{margin-top:4px!important}
 }
+/* Keep the route map optional. The selected move uses a separate overlay. */
+.board:not(.map-lines) :is(.flight-paths,.portal-paths){display:none}
+.board .flight-paths path{stroke-dasharray:8 7;stroke-width:3}
+.board-wrap svg:is(.board,#route){transform:scale(1.11)}
+.board-wrap .board .plane-number{fill:#fff;stroke:#09182c;stroke-width:6;font-weight:850;text-shadow:none}
+.board .tile-chevron-group{opacity:.8}

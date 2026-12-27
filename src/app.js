@@ -253,6 +253,7 @@
       $('#btn-export').addEventListener('click',()=>this.exportSave());
       $('#btn-import').addEventListener('click',()=>$('#save-import').click());
       $('#save-import').addEventListener('change',e=>{this.importSave(e.target.files?.[0]);e.target.value='';});
+      $('#map-lines').addEventListener('change',e=>this.$.svg.classList.toggle('map-lines',e.target.checked));
       $('#board-debug').addEventListener('change',e=>{this.state.settings.debugBoard=e.target.checked;this.bootstrapBoard();this.redrawPieces();});
       document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('close',()=>{
         // Imports and control changes can render choices while a modal blocks
@@ -683,16 +684,6 @@
       const ghostVar=player.color?`var(--${player.color}-ghost)`:'rgba(34,211,238,0.18)';
       card.style.setProperty('--last-move-accent',accentVar);
       card.style.setProperty('--last-move-accent-soft',ghostVar);
-    },
-    previewLastMove(force=false){
-      const summary=this.state.lastMoveSummary;
-      if(!summary || !Array.isArray(summary.path) || summary.path.length===0) return;
-      if(!force){
-        const deciding = (this.state.bonusSelecting===true) || (this.state.dice!=null && Array.isArray(this.state.legalMoves) && this.state.legalMoves.length>0);
-        if(deciding) return;
-      }
-      const pieceIndex=typeof summary.pieceIndex==='number'?summary.pieceIndex:0;
-      this.previewMove({path:summary.path,pieceIndex}, summary.player?.color||null);
     },
     buildTurnPrompt(){
       const player=this.currentPlayer();
@@ -1357,29 +1348,7 @@
       const svg=this.$.svg; const W=1000,H=1000; svg.setAttribute('viewBox',`0 0 ${W} ${H}`); const cx=W/2,cy=H/2,r=380;
       const gBack=this.$.gBack,gGrid=this.$.gGrid,gTiles=this.$.gTiles,gSpecials=this.$.gSpecials,gHud=this.$.gHud,gPieces=this.$.gPieces,gHL=this.$.gHL;
       if(gBack) gBack.innerHTML='';
-      if(gGrid){
-        gGrid.innerHTML='';
-        const gridColor=(getComputedStyle(document.body).getPropertyValue('--tile-grid')||'#374151').trim()||'#374151';
-        const mkLine=(x1,y1,x2,y2)=>{
-          const ln=document.createElementNS(SVG_NS,'line');
-          ln.setAttribute('x1',x1); ln.setAttribute('y1',y1);
-          ln.setAttribute('x2',x2); ln.setAttribute('y2',y2);
-          ln.setAttribute('stroke',gridColor);
-          ln.setAttribute('stroke-width','1.5');
-          ln.setAttribute('stroke-dasharray','6 6');
-          ln.setAttribute('opacity','0.6');
-          return ln;
-        };
-        const center=500;
-        gGrid.appendChild(mkLine(center,0,center,1000));
-        gGrid.appendChild(mkLine(0,center,1000,center));
-        const dot=document.createElementNS(SVG_NS,'circle');
-        dot.setAttribute('cx',center); dot.setAttribute('cy',center);
-        dot.setAttribute('r','5');
-        dot.setAttribute('fill',gridColor);
-        dot.setAttribute('opacity','0.6');
-        gGrid.appendChild(dot);
-      }
+      if(gGrid) gGrid.replaceChildren();
       gTiles.innerHTML=gSpecials.innerHTML=gPieces.innerHTML=gHL.innerHTML='';
       if(gHud){
         gHud.innerHTML='';
@@ -1456,7 +1425,6 @@
       const tileBorderColor=withAlpha(ensureColor(color('--tile-grid'),'#1f2937'),0.72);
       const rad=(deg)=>deg*Math.PI/180;
       // Geometry is calculated by BoardGeometry, not a stadium track.
-      const normalFromAngle=(a)=>({nx:-Math.sin(a),ny:Math.cos(a)});
       const arcPath=(centerX,centerY,rInner,rOuter,startDeg,endDeg)=>{
         const startRad=rad(startDeg);
         const endRad=rad(endDeg);
@@ -1504,12 +1472,6 @@
           x:base.x-half-8,y:base.y-half-8,width:geom.baseSize+16,
           height:geom.baseSize+16,rx:28,fill:withAlpha(colorHex,0.07)
         }));
-        const hudStatic=this._hudLayers?.static;
-        if(hudStatic) hudStatic.appendChild(el('text',{
-          x:base.x,y:base.y-half+22,'text-anchor':'middle',
-          'dominant-baseline':'central','font-size':13,
-          fill:withAlpha(colorHex,0.52),'font-weight':'700'
-        },[document.createTextNode(label)]));
       };
       const tooltipFor=(info)=>{
         if(!info) return '';
@@ -1604,17 +1566,17 @@
         const gIcon=el('g',{transform:'rotate(0)'});
         gTile.appendChild(gIcon);
         gTiles.appendChild(gTile);
-        const specialEntry=specialByIdx[i];
+        const specialEntry=this.state.rules?.specials?.enabled===false?null:specialByIdx[i];
         const startColor=startIndexByColor[i];
         const isSafeExtra=safeExtras.has(i);
         if(isSafeExtra){
-          gIcon.appendChild(el('circle',{r:tileSize*0.38,class:'tile-icon tile-ring',stroke:'#BEE3F8'}));
+          gIcon.appendChild(el('path',{d:'M0 -14 L13 -9 V0 Q12 10 0 16 Q-12 10 -13 0 V-9Z',fill:'none',stroke:'#11243c','stroke-width':4}));
         }
         if(startColor){
           const hex=ensureColor(color(`--${startColor}`),'#38bdf8');
-          gIcon.appendChild(el('circle',{r:tileSize*0.36,fill:withAlpha(hex,0.28),stroke:withAlpha(hex,0.85),'stroke-width':2.6}));
+          gIcon.appendChild(el('circle',{r:tileSize*0.41,fill:"#0a172b",stroke:hex,'stroke-width':2.6}));
           const marker=markerForColor(startColor);
-          const shapeSize=tileSize*0.34;
+          const shapeSize=tileSize*0.44;
           const strokeColor='#0b0f14';
           if(marker?.shape==='triangle'){
             gIcon.appendChild(el('path',{d:`M 0 ${-shapeSize*0.6} L ${shapeSize*0.52} ${shapeSize*0.6} L ${-shapeSize*0.52} ${shapeSize*0.6} Z`,fill:hex,stroke:strokeColor,'stroke-width':1.6,'stroke-linejoin':'round'}));
@@ -1640,18 +1602,15 @@
             gIcon.appendChild(el('circle',{r:shapeSize*0.48,fill:hex,stroke:strokeColor,'stroke-width':1.6}));
           }
         }
+        const ink='#0b1b32';
         if(specialEntry?.type==='trap'){
-          gIcon.appendChild(el('rect',{x:-8,y:-8,width:16,height:16,transform:'rotate(45)',fill:'rgba(255,95,109,.25)',stroke:'rgba(255,95,109,.9)',class:'tile-icon'}));
+          gIcon.appendChild(el('path',{d:'M0 -15 L16 13 H-16 Z',fill:ink,'stroke-linejoin':'round',stroke:ink,'stroke-width':2}));
+          gIcon.appendChild(el('path',{d:'M0 -5 V3 M0 8 V9',stroke:'#fff','stroke-width':4,'stroke-linecap':'round'}));
         }else if(specialEntry?.type==='power'){
-          gIcon.appendChild(el('circle',{r:5,fill:'rgba(255,255,255,.9)'}));
-          gIcon.appendChild(el('circle',{r:tileSize*0.32,class:'tile-icon tile-ring',stroke:'rgba(255,255,255,.82)'}));
+          gIcon.appendChild(el('path',{d:'M3 -17 L-13 2 H-2 L-6 17 L14 -5 H3 L8 -17Z',fill:ink}));
         }else if(specialEntry?.type==='portal'){
-          const accentBase=ensureColor(specialEntry.color?color(`--${specialEntry.color}`):color('--accent'),'#38bdf8');
-          const stroke=withAlpha(accentBase,0.9);
-          const fill=specialEntry.color?withAlpha(accentBase,0.24):'none';
-          const textFill=specialEntry.color?'#0b0f14':'#fff';
-          gIcon.appendChild(el('circle',{r:tileSize*0.34,class:'tile-icon',stroke,fill}));
-          gIcon.appendChild(el('text',{y:1,'text-anchor':'middle','dominant-baseline':'central','font-weight':'700','font-size':14,'fill':textFill},[document.createTextNode(specialEntry.label||'●')]));
+          gIcon.appendChild(el('circle',{r:17,fill:ink}));
+          gIcon.appendChild(el('text',{y:1,'text-anchor':'middle','dominant-baseline':'central','font-weight':'800','font-size':23,fill:'#fff'},[document.createTextNode(specialEntry.label)]));
         }
         const tooltipCandidates=[];
         if(specialEntry) tooltipCandidates.push(tooltipFor(specialEntry));
@@ -1669,15 +1628,6 @@
           const diff=Math.min(rawDiff,360-rawDiff);
           if(diff<cardinalBest[ci].delta){ cardinalBest[ci]={idx:i,delta:diff}; }
         });
-        const hudStatic=this._hudLayers?.static;
-        if(hudStatic && i%5===0 && !this.state.settings.debugBoard){
-          const {nx,ny}=normalFromAngle(tangent);
-          const outward={x:-nx,y:-ny};
-          const tickDist=hudTrackOutset;
-          const tx=x+outward.x*tickDist;
-          const ty=y+outward.y*tickDist;
-          hudStatic.appendChild(el('text',{x:tx,y:ty,'text-anchor':'middle','dominant-baseline':'central','font-size':10,'fill':'rgba(255,255,255,.7)'},[document.createTextNode(String(i))]));
-        }
       }
       const cardinalSet=new Set(cardinalBest.map(entry=>entry.idx).filter(idx=>idx>=0));
       const hudStatic=this._hudLayers?.static;
@@ -1718,14 +1668,14 @@
       for(const [idx,col] of Object.entries(entryIndexByColor)){
         const tile=geom.track[idx];
         if(!tile) continue;
-        const {nx,ny}=normalFromAngle(tile.angle||0);
+        const first=geom.home[col][0];
+        const nx=(first.x-tile.x)/geom.cellSize, ny=(first.y-tile.y)/geom.cellSize;
         const tip={x:tile.x+nx*(tileSize*0.28),y:tile.y+ny*(tileSize*0.28)};
         const baseCenter={x:tile.x-nx*(tileSize*0.34),y:tile.y-ny*(tileSize*0.34)};
         const perp={x:-ny,y:nx}; const baseHalf=tileSize*0.24;
         const p1={x:baseCenter.x+perp.x*baseHalf,y:baseCenter.y+perp.y*baseHalf};
         const p2={x:baseCenter.x-perp.x*baseHalf,y:baseCenter.y-perp.y*baseHalf};
-        const laneHex=ensureColor(color(`--${col}`),'#38bdf8');
-        gSpecials.appendChild(el('polygon',{points:`${tip.x},${tip.y} ${p1.x},${p1.y} ${p2.x},${p2.y}`,fill:withAlpha(laneHex,0.82)}));
+        gSpecials.appendChild(el('polygon',{points:`${tip.x},${tip.y} ${p1.x},${p1.y} ${p2.x},${p2.y}`,fill:'#102440',opacity:0.9}));
       }
       const flights=window.GameRules.BOARD.special.flightPaths.edges; const flightGroup=el('g',{});
       const bezierTangent=(t,p0,p1,p2)=>{ const mt=1-t; return{ x:2*mt*(p1.x-p0.x)+2*t*(p2.x-p1.x), y:2*mt*(p1.y-p0.y)+2*t*(p2.y-p1.y) }; };
@@ -1768,9 +1718,11 @@
           const p3={x:x-perp.x*halfWidth-ux*along,y:y-perp.y*halfWidth-uy*along};
           const p4={x:x+perp.x*halfWidth-ux*along,y:y+perp.y*halfWidth-uy*along};
           const isGoal=i===homeLen-1;
-          const fill=isGoal?withAlpha(laneHex,0.85):withAlpha(laneHex,0.24);
+          const fill=withAlpha(laneHex,isGoal?0.9:0.16+i*0.065);
           const stroke=withAlpha(laneHex,isGoal?0.95:0.65);
           gTiles.appendChild(el('polygon',{'data-home-color':col,'data-home-index':i,points:`${p1.x},${p1.y} ${p2.x},${p2.y} ${p3.x},${p3.y} ${p4.x},${p4.y}`,'stroke-width':2,'stroke-linejoin':'round',stroke,fill}));
+          const angle=Math.atan2(uy,ux)*180/Math.PI;
+          gTiles.appendChild(el('path',{class:'home-arrow',opacity:isGoal?1:0.78,transform:'translate('+x+' '+y+') rotate('+angle+')',d:'M-5 -10 L5 0 L-5 10',stroke:isGoal?'#0b1b32':laneHex,'stroke-width':5,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));
         }
       });
       const tileGridHex=ensureColor(color('--tile-grid'),'#1f2937');
@@ -1780,48 +1732,37 @@
       const accentHex=ensureColor(color('--accent'),'#38bdf8');
       gSpecials.appendChild(el('polygon',{points:starPoints(cx,cy,25,10),fill:withAlpha(accentHex,0.16),stroke:accentHex,'stroke-width':2.4}));
       const baseSize=geom.baseSize;
-      const slotRadius=isCompact?18:22;
+      const slotRadius=36;
       const baseDefs=Object.fromEntries(Object.entries(geom.baseCenters).map(([col,pos])=>[
         col,{dx:pos.x-cx,dy:pos.y-cy}
       ]));
       geom.baseRadius=baseSize/2;
-      const runwayTileSize=26;
+      
       const gRunways=el('g',{class:'runway-layer','pointer-events':'none'});
       for(const [col,{dx,dy}] of Object.entries(baseDefs)){
-        const group=el('g',{});
+        const player=this.state.players.find(p=>p.color===col);
+        const group=el('g',{'data-hangar':col,opacity:player?1:0.47});
         const x=cx+dx,y=cy+dy,w=baseSize,h=baseSize;
-        geom.baseCenters[col]={x,y};
-        geom.runwayEntry[col]=startIdx[col];
-        const baseHex=ensureColor(color(`--${col}`),'#38bdf8');
-        group.appendChild(el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:isCompact?18:22,fill:withAlpha(baseHex,0.18),stroke:withAlpha(baseHex,0.6),'stroke-width':2}));
-        const slots=geom.bases[col];
-        slots.forEach(({x:sx,y:sy},i)=>{
-          const label=i+1;
-          group.appendChild(el('circle',{cx:sx,cy:sy,r:slotRadius,fill:'rgba(255,255,255,.10)',stroke:withAlpha(baseHex,0.65),'stroke-width':2}));
-          group.appendChild(el('text',{x:sx,y:sy,'text-anchor':'middle','dominant-baseline':'central','font-size':12,'fill':withAlpha(baseHex,0.85),'font-weight':'600'},[document.createTextNode(String(label))]));
-        });
-        const startIndex=startIdx[col];
-        const startTile=typeof startIndex==='number'?geom.track[startIndex]:null;
-        const heading=startTile?Math.atan2(startTile.y-y,startTile.x-x):0;
-        const runwayTiles=(geom.runway[col]||[]).map((pt,i)=>({...pt,heading,slotIndex:i}));
-        runwayTiles.forEach(tile=>{
-          const deg=tile.heading*180/Math.PI;
-          const gTile=el('g',{transform:`translate(${tile.x},${tile.y}) rotate(${deg})`,'data-runway-col':col,'data-runway-slot':String(tile.slotIndex)});
-          const rect=el('rect',{x:-runwayTileSize/2,y:-runwayTileSize/2,width:runwayTileSize,height:runwayTileSize,rx:4,ry:4,class:`runway-tile runway-${col}`,'pointer-events':'none',stroke:withAlpha(baseHex,0.55)});
-          gTile.appendChild(rect);
-          gRunways.appendChild(gTile);
-        });
-        const hudStatic=this._hudLayers?.static;
-        if(hudStatic && runwayTiles.length>0){
-          const tip=runwayTiles[runwayTiles.length-1];
-          const heading=tip.heading;
-          const labelDistance=hudTrackOutset+runwayTileSize;
-          const lx=tip.x-Math.cos(heading)*labelDistance;
-          const ly=tip.y-Math.sin(heading)*labelDistance;
-          const textColor=withAlpha(baseHex,0.95);
-          hudStatic.appendChild(el('text',{x:lx,y:ly,'text-anchor':'middle','font-size':11,'font-weight':'700','fill':textColor},[document.createTextNode(`${markerSymbol(col)} START`)]));
+        const baseHex=ensureColor(color('--'+col),'#38bdf8');
+        group.appendChild(el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:25,fill:withAlpha(baseHex,0.12),stroke:withAlpha(baseHex,0.65),'stroke-width':2}));
+        const tag=player?player.name:COLOR_LABELS[col]+'隊';
+        const short=Array.from(tag).slice(0,9).join('')+(Array.from(tag).length>9?'…':'');
+        const text=el('text',{x,y,'text-anchor':'middle','dominant-baseline':'central','font-size':26,'font-weight':750,fill:'var(--fg)'},[document.createTextNode(markerSymbol(col)+'  '+short)]);
+        group.appendChild(text);
+        for(const sign of [-1,1]){
+          group.appendChild(el('path',{d:'M'+(x+sign*104)+' '+y+' h'+(sign*32),stroke:baseHex,'stroke-width':3,'stroke-linecap':'round'}));
         }
-        if(gGrid) gGrid.appendChild(group);
+        gGrid.appendChild(group);
+        if(text.getComputedTextLength()>194) text.setAttribute('font-size',Math.max(14,26*194/text.getComputedTextLength()));
+        geom.bases[col].forEach(({x:sx,y:sy},i)=>{
+          group.appendChild(el('circle',{cx:sx,cy:sy,r:slotRadius,fill:'var(--bg)',stroke:withAlpha(baseHex,0.65),'stroke-width':3}));
+          group.appendChild(el('text',{x:sx,y:sy,'text-anchor':'middle','dominant-baseline':'central','font-size':22,fill:'var(--muted)','font-weight':600},[document.createTextNode(String(i+1))]));
+        });
+        const target=geom.track[startIdx[col]];
+        for(const [i,tile] of geom.runway[col].entries()){
+          const deg=Math.atan2(target.y-tile.y,target.x-tile.x)*180/Math.PI;
+          gRunways.appendChild(el('path',{'data-runway-col':col,'data-runway-slot':i,transform:'translate('+tile.x+' '+tile.y+') rotate('+deg+')',d:'M-6 -11 L5 0 L-6 11',stroke:baseHex,opacity:player?1:0.45,'stroke-width':6,'stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));
+        }
       }
       gSpecials.appendChild(gRunways);
       if(svg && this.$?.gHL) svg.appendChild(this.$.gHL);
@@ -1896,14 +1837,20 @@
       }
       return coords;
     },
+    previewPath(color,move){
+      const path=this.resolveMovePath(color,move,move.pieceIndex);
+      // Begin the overlay at the runway so it never crosses other parked planes.
+      if((move.from || move.path?.[0])?.kind==='base' && path.length>2) path.shift();
+      return path;
+    },
     previewMove(move,colorOverride=null){
       const layer=this._hudLayers?.dynamic;
       if(!layer) return;
       this.clearGhostPath();
-      if(!move || !$('#choice').hidden) return;
+      if(!move || !$('#choice').hidden || this.isAI(this.currentPlayer())) return;
       const playerColor=colorOverride||this.currentPlayer()?.color;
       if(!playerColor) return;
-      const coords=this.resolveMovePath(playerColor,move,move.pieceIndex);
+      const coords=this.previewPath(playerColor,move);
       const points=coords.map(pt=>`${pt.x} ${pt.y}`);
       if(points.length<2) return;
       const poly=document.createElementNS(SVG_NS,'polyline');
@@ -1943,20 +1890,20 @@
       const host=this.$.movables; host.innerHTML='';
       const player=this.currentPlayer(); if(!player) return;
 
+      host.closest('section').hidden=this.isAI(player);
       const mousePermitted=this.isInteractionPermitted('mouse');
       const keyboardPermitted=this.isInteractionPermitted('keyboard');
       if(mousePermitted){ host.removeAttribute('data-selection-disabled'); }
       else { host.setAttribute('data-selection-disabled','true'); }
 
       const selectionNotice=(()=>{
+        if(this.isAI(player)) return '';
         if(mousePermitted) return '';
         if(this.isInputLocked()) return '提示顯示中，請稍候…';
         if(this.state.disabledColors && this.state.disabledColors[player.id]){
           return `${this.formatPlayerName(player,{includeDifficulty:true})} 已完成行動`;
         }
-        if(this.isAI(player)){
-          return `${this.formatPlayerName(player,{includeDifficulty:true})} 由 AI 操作中`;
-        }
+
         if(!keyboardPermitted) return '目前無法選擇棋子';
         const mode=this.state.settings?.keyboardMode||'shared';
         const playerIndex=this.state.players.findIndex(p=>p.id===player.id);
@@ -1976,8 +1923,7 @@
       }
 
       const moves=this.state.legalMoves||[];
-      const preserveLastPath = (!this.state.bonusSelecting && this.state.dice==null && (!moves || moves.length===0) && Array.isArray(this.state.lastMoveSummary?.path) && this.state.lastMoveSummary.path.length>0);
-      if(preserveLastPath) this.previewLastMove(); else this.clearGhostPath();
+      this.clearGhostPath();
       const defaultMove=moves[0]||null;
       const byPiece=new Map();
       moves.forEach(m=>{
@@ -1996,16 +1942,57 @@
         const where=this.posToXY(player.color,pc.pos,idx,pc);
         if(!where) return;
         const hasMove=byPiece.has(idx);
+        if(!hasMove || this.isAI(player)) return;
         const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');
         ring.setAttribute('cx',where.x);
         ring.setAttribute('cy',where.y);
-        ring.setAttribute('r',hasMove?28:22);
-        ring.setAttribute('fill',hasMove?'rgba(34,211,238,0.12)':'rgba(255,255,255,0.03)');
-        ring.setAttribute('stroke',hasMove?'var(--accent)':'transparent');
-        ring.setAttribute('stroke-width',hasMove?'2':'0');
-        if(hasMove){
-          ring.style.cursor=mousePermitted?'pointer':'default';
-          ring.addEventListener('click',(evt)=>{
+        ring.setAttribute('r',pc.pos.kind==='base'?41:26);
+        ring.setAttribute('fill','rgba(34,211,238,0.12)');
+        ring.setAttribute('stroke','var(--accent)');
+        ring.setAttribute('stroke-width','4');
+        ring.style.cursor=mousePermitted?'pointer':'default';
+        ring.addEventListener('click',(evt)=>{
+          const usingMouse=isMouseLikeEvent(evt);
+          if(usingMouse && !mousePermitted){
+            evt.preventDefault();
+            this.handleBlockedInteraction('mouse');
+            return;
+          }
+          const source=usingMouse?'mouse':'keyboard';
+          const options=byPiece.get(idx)||[];
+          if(options.length===1){
+            this.applyMove(options[0],source);
+          }else if(options.length>1){
+            const firstBtn=host.querySelector(`button[data-piece="${idx}"]`);
+            if(firstBtn){
+              firstBtn.focus();
+              if(firstBtn.scrollIntoView){
+                firstBtn.scrollIntoView({block:'nearest'});
+              }
+            }
+          }
+        });
+        g.appendChild(ring);
+
+        const movesForPiece=byPiece.get(idx);
+        const previewDefault=()=>{
+          const first=movesForPiece?.[0];
+          if(first) this.previewMove(first,player.color);
+        };
+        ring.addEventListener('pointerenter',previewDefault);
+        ring.addEventListener('pointerleave',()=>{
+          const fallback=movesForPiece?.[0]||defaultMove;
+          if(fallback) this.previewMove(fallback,player.color); else this.clearGhostPath();
+        });
+        movesForPiece.forEach((mv,optIdx)=>{
+          const btn=document.createElement('button');
+          btn.type='button';
+          btn.className='btn';
+          btn.dataset.piece=String(idx);
+          btn.dataset.option=String(optIdx);
+          const prefix=movesForPiece.length>1?`${idx+1} 號棋（選項 ${optIdx+1}）`:`${idx+1} 號棋`;
+          btn.textContent=`${prefix}：${this.describeMove(mv)}`;
+          btn.addEventListener('click',(evt)=>{
             const usingMouse=isMouseLikeEvent(evt);
             if(usingMouse && !mousePermitted){
               evt.preventDefault();
@@ -2013,73 +2000,20 @@
               return;
             }
             const source=usingMouse?'mouse':'keyboard';
-            const options=byPiece.get(idx)||[];
-            if(options.length===1){
-              this.applyMove(options[0],source);
-            }else if(options.length>1){
-              const firstBtn=host.querySelector(`button[data-piece="${idx}"]`);
-              if(firstBtn){
-                firstBtn.focus();
-                if(firstBtn.scrollIntoView){
-                  firstBtn.scrollIntoView({block:'nearest'});
-                }
-              }
-            }
+            this.applyMove(mv,source);
           });
-        }
-        g.appendChild(ring);
-
-        const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
-        txt.setAttribute('x',where.x);
-        txt.setAttribute('y',where.y+4);
-        txt.setAttribute('text-anchor','middle');
-        txt.setAttribute('font-size','14');
-        txt.setAttribute('fill','#e5e7eb');
-        txt.textContent=String(idx+1);
-        g.appendChild(txt);
-
-        if(hasMove){
-          const movesForPiece=byPiece.get(idx);
-          const previewDefault=()=>{
-            const first=movesForPiece?.[0];
-            if(first) this.previewMove(first,player.color);
-          };
-          ring.addEventListener('pointerenter',previewDefault);
-          ring.addEventListener('pointerleave',()=>{
+          btn.addEventListener('pointerenter',()=>this.previewMove(mv,player.color));
+          btn.addEventListener('pointerleave',()=>{
             const fallback=movesForPiece?.[0]||defaultMove;
             if(fallback) this.previewMove(fallback,player.color); else this.clearGhostPath();
           });
-          movesForPiece.forEach((mv,optIdx)=>{
-            const btn=document.createElement('button');
-            btn.type='button';
-            btn.className='btn';
-            btn.dataset.piece=String(idx);
-            btn.dataset.option=String(optIdx);
-            const prefix=movesForPiece.length>1?`${idx+1} 號棋（選項 ${optIdx+1}）`:`${idx+1} 號棋`;
-            btn.textContent=`${prefix}：${this.describeMove(mv)}`;
-            btn.addEventListener('click',(evt)=>{
-              const usingMouse=isMouseLikeEvent(evt);
-              if(usingMouse && !mousePermitted){
-                evt.preventDefault();
-                this.handleBlockedInteraction('mouse');
-                return;
-              }
-              const source=usingMouse?'mouse':'keyboard';
-              this.applyMove(mv,source);
-            });
-            btn.addEventListener('pointerenter',()=>this.previewMove(mv,player.color));
-            btn.addEventListener('pointerleave',()=>{
-              const fallback=movesForPiece?.[0]||defaultMove;
-              if(fallback) this.previewMove(fallback,player.color); else this.clearGhostPath();
-            });
-            btn.addEventListener('focus',()=>this.previewMove(mv,player.color));
-            btn.addEventListener('blur',()=>{
-              const fallback=movesForPiece?.[0]||defaultMove;
-              if(fallback) this.previewMove(fallback,player.color); else this.clearGhostPath();
-            });
-            host.appendChild(btn);
+          btn.addEventListener('focus',()=>this.previewMove(mv,player.color));
+          btn.addEventListener('blur',()=>{
+            const fallback=movesForPiece?.[0]||defaultMove;
+            if(fallback) this.previewMove(fallback,player.color); else this.clearGhostPath();
           });
-        }
+          host.appendChild(btn);
+        });
       });
 
       const hasButtons=host.querySelector('button')!=null;
@@ -2088,7 +2022,7 @@
         span.className='muted';
         span.textContent='沒有可移動棋子';
         host.appendChild(span);
-        if(preserveLastPath) this.previewLastMove(); else this.clearGhostPath();
+        this.clearGhostPath();
       }else if(moves.length>0){
         host.scrollTop=0;
         if(this.currentControlModeForTurn()==='keyboard' && !host.contains(document.activeElement)){
@@ -2098,7 +2032,7 @@
             catch(err){ firstButton.focus(); }
           }
         }
-        this.previewMove(moves[0],player.color);
+        this.clearGhostPath();
       }
       this.ensurePiecesOnTop();
     },
@@ -2133,15 +2067,7 @@
         return slots[idx%slots.length];
       }
       if(pos.kind==='finished'){
-        const slots=(this.geom.finishedSlots&&this.geom.finishedSlots[color])||[];
-        if(slots.length===0) return null;
-        const player=this.state.players.find(p=>p.color===color);
-        const pid=player?.id;
-        const assigned=pid!=null && this.state.finishedSlots?.[pid]? this.state.finishedSlots[pid][pieceIndex??0]:null;
-        const pieceSlot=(piece && typeof piece.finishedSlot==='number')?piece.finishedSlot:null;
-        const slotIdx=(typeof pos.slot==='number')?pos.slot:(typeof pos.index==='number')?pos.index:(pieceSlot!=null?pieceSlot:(assigned!=null?assigned:pieceIndex||0));
-        const target=slots[(slotIdx||0)%slots.length]||slots[0];
-        if(target) return {x:target.x,y:target.y};
+        return this.geom.center;
       }
       return null;
     },
@@ -2215,7 +2141,8 @@
       for(const p of this.state.players){
         const pcs=this.state.pieces[p.id]||[];
         pcs.forEach((pc,idx)=>{
-          const xy=this.posToXY(p.color,pc.pos,idx,pc);
+          // Finished pieces return to their own numbered bay with a finish badge.
+          const xy=pc.pos.kind==='finished'?this.geom.bases[p.color][idx]:this.posToXY(p.color,pc.pos,idx,pc);
           if(!xy) return;
           const wrapper=document.createElementNS(SVG_NS,'g');
           wrapper.dataset.player=p.id;
@@ -2226,7 +2153,11 @@
           wrapper.setAttribute('transform',`translate(${tx},${ty})`);
           wrapper.style.cursor='pointer';
           const hit=document.createElementNS(SVG_NS,'circle');
-          hit.setAttribute('r',23); hit.setAttribute('fill','transparent');
+          const parked=pc.pos.kind==='base'||pc.pos.kind==='finished';
+          hit.setAttribute('r',parked?34:22);
+          hit.setAttribute('fill','#0c1a30');
+          hit.setAttribute('stroke','var(--'+p.color+')');
+          hit.setAttribute('stroke-width',parked?3:2);
           hit.setAttribute('data-player',p.id);hit.setAttribute('data-index',String(idx));
           wrapper.appendChild(hit);
           if(this.state.disabledColors && this.state.disabledColors[p.id]){
@@ -2245,30 +2176,15 @@
           token.setAttribute('x',0);
           token.setAttribute('y',0);
           token.setAttribute('width',24);
-          token.setAttribute('transform','scale(1.35)');
+          token.setAttribute('transform',parked?'scale(2.15)':'scale(1.44)');
           token.setAttribute('height',24);
           wrapper.appendChild(token);
-          const marker=markers[p.color];
-          if(marker?.symbol){
-            const glyph=document.createElementNS(SVG_NS,'text');
-            glyph.setAttribute('x',12);
-            glyph.setAttribute('y',-12);
-            glyph.setAttribute('text-anchor','middle');
-            glyph.setAttribute('dominant-baseline','middle');
-            glyph.setAttribute('font-size','8.5');
-            glyph.setAttribute('font-weight','700');
-            glyph.setAttribute('class','plane-marker');
-            glyph.setAttribute('pointer-events','none');
-            glyph.setAttribute('aria-hidden','true');
-            glyph.textContent=marker.symbol;
-            wrapper.appendChild(glyph);
-          }
           const label=document.createElementNS(SVG_NS,'text');
-          label.setAttribute('x',12);
-          label.setAttribute('y',13);
+          label.setAttribute('x',parked?27:16);
+          label.setAttribute('y',parked?23:15);
           label.setAttribute('text-anchor','middle');
           label.setAttribute('dominant-baseline','middle');
-          label.setAttribute('font-size','11');
+          label.setAttribute('font-size',parked?23:17);
           label.setAttribute('class','plane-number');
           label.setAttribute('aria-hidden','true');
           label.textContent=String(idx+1);
@@ -2282,7 +2198,7 @@
             badge.setAttributeNS('http://www.w3.org/1999/xlink','href','#finish-badge');
             badge.setAttribute('href','#finish-badge');
             badge.setAttribute('class','finish-badge');
-            badge.setAttribute('transform','translate(16,-16) scale(0.92)');
+            badge.setAttribute('transform','translate(25,-23) scale(1.28)');
             badge.setAttribute('pointer-events','none');
             wrapper.appendChild(badge);
             finished.push(wrapper);
@@ -2517,7 +2433,7 @@
         this.state.dice=null;
         this.$.diceOut.textContent='–';
         this.state.legalMoves=[];
-        this.previewLastMove();
+        this.clearGhostPath();
         const shouldGrantExtraTurn=wasBonusMove ? (carriedExtraTurn || extraTurnEarned) : extraTurnEarned;
         this.state.pendingExtraTurn=false;
         this.renderHints();
@@ -2650,7 +2566,7 @@
         this.state.legalMoves=[];
         this.$.diceOut.textContent='–';
         this.renderLastMove();
-        this.previewLastMove();
+        this.clearGhostPath();
         this.clearTurnTimer();
         this.updateTurnUI();
         this.saveGame();
@@ -2663,7 +2579,7 @@
       this.state.legalMoves=[];
       this.$.diceOut.textContent='–';
       this.renderLastMove();
-      this.previewLastMove();
+      this.clearGhostPath();
       this.clearTurnTimer();
       this.updateTurnUI();
       this.saveGame();

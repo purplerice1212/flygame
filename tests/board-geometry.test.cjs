@@ -59,3 +59,16 @@ test('every plain movement path agrees with adjacent rendered cells, including h
   }
  }
 });
+test('hangar rows align and both runway arrows point straight to takeoff',()=>{
+ const geom=Geometry.create(board);
+ for(const color of Geometry.COLORS){
+   const [a,b,c,d]=geom.bases[color];
+   assert.equal(a.y,b.y); assert.equal(c.y,d.y);
+   assert.equal(a.x,c.x); assert.equal(b.x,d.x);
+   assert.ok(b.x-a.x>82 && c.y-a.y>82);
+   const [far,near]=geom.runway[color], start=geom.track[board.track.startIndex[color]];
+   const dx=near.x-far.x, dy=near.y-far.y;
+   assert.equal(dx*(start.y-near.y)-dy*(start.x-near.x)+0,0);
+   assert.ok(dx*(start.x-near.x)+dy*(start.y-near.y)>0);
+ }
+});
