@@ -3,20 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Skybound Flight Chess Interface</title>
+  <title>天際飛行棋 · Skybound</title>
   <link rel="stylesheet" href="styles/game.css">
+  <link rel="stylesheet" href="styles/flight.css">
+  <link rel="stylesheet" href="styles/moments.css">
   <link rel="stylesheet" href="styles/visibility.css">
 </head>
 <body>
   <a class="sr-only" href="#app">跳到主要內容</a>
   <header class="container app-bar" role="banner">
     <div class="row" aria-label="brand">
-      <strong>✈️ 飛行棋</strong>
-      <span class="muted">Skybound · 0.2.1</span>
+      <strong>✈ 天際飛行棋</strong>
+      <span class="muted">SKYBOUND</span>
     </div>
     <nav aria-label="全局導覽">
       <ul class="nav-list">
-        <li><button class="btn" id="btn-lobby" type="button">返回大廳</button></li>
+        <li><button class="btn" id="btn-lobby" type="button">大廳</button></li>
         <li><button class="btn" id="btn-settings" type="button" aria-haspopup="dialog" aria-controls="dialog-settings">設定</button></li>
         <li><button class="btn" id="btn-about" type="button" aria-haspopup="dialog" aria-controls="dialog-about">說明</button></li>
       </ul>
@@ -24,17 +26,38 @@
   </header>
 
   <main class="container" id="app" role="main">
-    <div id="turn-banner" role="status" aria-live="assertive" hidden></div>
+
     <!-- 1) Lobby / Setup -->
     <section id="view-lobby" class="grid" aria-labelledby="title-lobby">
-      <h1 id="title-lobby" class="section-title">大廳／開局設定</h1>
+      <div class="sky">
+        <h1 id="title-lobby">準備起飛</h1>
+        <p id="setup-help">2–4 人同機玩，支援 AI</p>
+        <svg aria-hidden="true" viewBox="0 0 460 152">
+          <defs>
+            <linearGradient id="wing" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#80dfff"/></linearGradient>
+            <path id="cloud" d="M0 50Q5 23 33 28C45 -8 98 -12 112 23Q150 13 160 50Z"/>
+            <path id="spark" d="M0 -7L1.5 -1.5L7 0L1.5 1.5L0 7L-1.5 1.5L-7 0L-1.5 -1.5Z"/>
+          </defs>
+          <circle cx="329" cy="78" r="62" fill="#ffca79"/>
+          <g fill="#4178ac"><use href="#cloud" x="195" y="103"/><use href="#cloud" x="353" y="80"/></g>
+          <g fill="#244d80"><use href="#cloud" x="92" y="121"/><use href="#cloud" x="296" y="117"/><use href="#cloud" x="404" y="98"/></g>
+          <path d="M45 104C110 30 200 150 182 78S67 182 271 94" stroke="#88dfff" stroke-dasharray="6 6" stroke-width="2" fill="none"/>
+          <g fill="#fff"><use href="#spark" x="82" y="48"/><use href="#spark" x="225" y="31"/><use href="#spark" x="420" y="53"/></g>
+          <g transform="translate(321 73) rotate(-22)">
+            <path fill="#60b9eb" d="M-15 -4L-44 -57H-29L19 -6Z"/>
+            <path fill="url(#wing)" d="M-65 -3L-77 -27H-64L-42 -10H44Q63 -9 71 3Q70 17 9 13L-53 8Z"/>
+            <path fill="#165090" d="M47 -9Q55 -8 62 -3H44V-9Z"/>
+            <path stroke="#165090" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9" d="M-29 -2H34"/>
+            <path fill="#fff" d="M-15 4L-51 54H-32L23 4ZM-49 2L-71 15H-80L-67 2Z"/>
+          </g>
+        </svg>
+      </div>
       <div class="card">
         <form id="form-setup" aria-describedby="setup-help">
-          <p id="setup-help" class="muted">選擇玩家、顏色、規則。按「開始遊戲」。</p>
-          <details class="quick-guide"><summary>第一次玩？快速上手</summary><p>先擲骰，再點飛機或移動按鈕。手機直接觸控；鍵盤可用 Space 擲骰、1–4 選棋、U 撤銷。四架飛機到達中央家路終點便完成；對局會自動儲存，設定內可匯出備份。想一個人玩，可把其他玩家的類型改為 AI。</p></details>
+          <details class="quick-guide"><summary>第一次玩？快速上手</summary><p>先擲骰，再點飛機或移動按鈕。開啟試飛模式可先看落點，再確認行棋。手機直接觸控；鍵盤可用 Space 擲骰、1–4 選棋、U 撤銷。四架飛機到達中央家路終點便完成；對局會自動儲存，設定內可匯出備份。想一個人玩，可把其他玩家的類型改為 AI。</p></details>
 
           <fieldset>
-            <legend>玩家</legend>
+            <legend>玩家設定</legend>
             <div class="row">
               <label>人數
                 <select name="playerCount" id="playerCount" aria-label="玩家人數">
@@ -52,11 +75,11 @@
           <fieldset>
             <legend>規則預設</legend>
             <div class="row" id="preset-options">
-              <label class="preset-card"><input type="radio" name="preset" value="family"><span class="preset-title">親子</span><span class="preset-note">偶數起飛，不吃子，終點折返</span></label>
+              <label class="preset-card"><input type="radio" name="preset" value="family"><span class="preset-title">親子</span><span class="preset-note">偶數起飛，不吃子</span></label>
               <label class="preset-card">
                 <input type="radio" name="preset" value="custom" checked>
                 <span class="preset-title">自訂</span>
-                <span class="preset-note">預設：擲偶數起飛</span>
+                <span class="preset-note">可自選起飛條件</span>
               </label>
               <label class="preset-card">
                 <input type="radio" name="preset" value="classic">
@@ -69,7 +92,7 @@
                 <span class="preset-note">起飛擲 5 或 6</span>
               </label>
             </div>
-            <details id="rules-advanced" open>
+            <details id="rules-advanced">
               <summary>自訂規則（收合）</summary>
               <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:8px">
                 <fieldset>
@@ -134,9 +157,9 @@
           </fieldset>
 
           <div id="lobby-feedback" class="feedback-host" role="status" aria-live="polite"></div>
-          <div class="row" style="margin-top:12px">
+          <div class="row launch">
             <button type="submit" class="btn" id="btn-start">開始遊戲</button>
-            <button type="button" class="btn" id="btn-quick">快速開始（經典）</button>
+            <button type="button" class="btn" id="btn-quick">經典快開</button>
             <button type="button" class="btn" id="btn-continue" disabled aria-disabled="true">繼續上局</button>
           </div>
         </form>
@@ -159,26 +182,44 @@
           <g id="layer-highlights"></g>
           <g id="layer-pieces"></g>
         </svg>
+        <svg id="route" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+        <div id="replay-label" role="status" hidden></div>
         <div id="board-overlay" aria-hidden="true"></div>
       </div>
 
       <aside class="card" aria-label="回合控制">
+        <div id="fleet" aria-label="各隊抵達終點的飛機數目"></div>
         <header class="row" style="justify-content:space-between">
           <strong id="turn-indicator">當前：—</strong>
           <span id="timer" class="muted" aria-live="polite"></span>
+          <p id="save-status" class="save-status" role="status" aria-live="polite">對局會自動儲存在此瀏覽器</p>
         </header>
-        <p id="save-status" class="save-status" role="status" aria-live="polite">對局會自動儲存在此瀏覽器</p>
         <div class="row" style="margin-top:8px">
           <button class="btn" id="btn-roll" type="button" aria-label="擲骰" aria-keyshortcuts="Space">擲骰 🎲</button>
           <output id="dice-output" aria-live="polite" class="pill" role="status">–</output>
+        </div>
+        <div class="flight-tools">
+          <label><input type="checkbox" id="trial"> 試飛模式</label>
+          <button type="button" id="moments" disabled>精彩重播（0）</button>
+        </div>
+        <div id="choice" hidden>
+          <div id="forecast" role="status"></div>
+          <div class="row"><button type="button" class="btn" id="cancel-flight">取消</button><button type="button" class="btn" id="confirm-flight">確認行棋</button></div>
+        </div>
+        <div class="flight-tip">
+          <span id="launch-rule"></span>
+          <div id="turn-banner" role="status" aria-live="assertive" hidden></div>
         </div>
         <section class="panel-section" aria-labelledby="movables-title">
           <h3 class="section-title" id="movables-title">可移動棋子</h3>
           <div id="movables" class="list" aria-live="polite"></div>
         </section>
         <section class="panel-section" aria-live="polite" aria-label="動作提示">
+
+          <div id="clips" hidden></div>
+          <button type="button" id="passes" class="btn" hidden>查看賽後登機證</button>
           <div id="toast-host" aria-live="polite"></div>
-          <div id="hint-card" aria-live="polite"></div>
+          <details class="tips"><summary>操作提示及快捷鍵</summary><div id="hint-card" aria-live="polite"></div></details>
         </section>
         <section id="last-move-card" aria-live="polite" data-empty="true" class="panel-section">
           <h3 class="section-title">上一步動作</h3>
@@ -192,7 +233,7 @@
           <div id="log" class="log" role="log" aria-live="polite"></div>
         </section>
         <div class="row panel-section">
-          <button class="btn" id="btn-undo" type="button">Undo</button>
+          <button class="btn" id="btn-undo" type="button">撤銷</button>
           <button class="btn" id="btn-restart" type="button">重開局</button>
         </div>
         <details class="panel-section reference-panel">
@@ -250,6 +291,7 @@
       <label><input id="board-debug" type="checkbox"> 顯示棋格編號／座標中心</label>
       <div class="row save-controls"><button class="btn" id="btn-export" type="button">匯出存檔</button><button class="btn" id="btn-import" type="button">匯入存檔</button><input id="save-import" type="file" accept="application/json,.json" hidden aria-label="選擇存檔 JSON"></div>
       <div class="dialog-feedback feedback-host" role="status" aria-live="polite"></div>
+      <label><input id="auto-replay" type="checkbox" checked> 自動重播精彩時刻</label>
       <label>主題
         <select id="theme">
           <option value="dark" selected>深色</option>
@@ -292,12 +334,26 @@
         率先完成所有飛機的降落。
       </p>
       <p class="muted" data-victory-subtitle>恭喜！你可以記錄戰績或直接再來一局。</p>
+      <div id="winning-route" hidden>
+        <span id="win-text"></span>
+        <svg viewBox="0 0 206 104" aria-hidden="true">
+          <path id="finish-line" fill="none" stroke-width="6" stroke-dasharray="8 6"/>
+          <circle id="finish-dot" r="12" stroke="#fff" stroke-width="3"/>
+        </svg>
+      </div>
+      <div id="tickets">
+        <label>登機證持有人<select id="passenger"></select></label>
+        <canvas id="ticket" width="1000" height="660" role="img"></canvas>
+        <label><input type="checkbox" id="private-pass"> 隱藏玩家姓名</label>
+        <button type="button" class="btn" id="download-pass">下載登機證 PNG</button>
+        <button type="button" class="btn" id="replay-win">▶ 重播致勝一手</button>
+      </div>
       <section id="victory-order" hidden>
         <h4 class="section-title" style="font-size:1rem;margin:8px 0 4px">完賽名次</h4>
         <ol class="finish-order-list" data-finish-order></ol>
       </section>
       <div class="row" style="margin-top:12px">
-        <button class="btn" value="cancel">好</button>
+        <button class="btn" value="cancel">返回棋盤</button>
         <button class="btn" data-action="restart" type="button">重開局</button>
       </div>
     </form>
@@ -349,6 +405,7 @@
   <script src="src/rules.js"></script>
 
   <script src="src/save-store.js"></script>
+  <script src="src/moments.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

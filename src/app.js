@@ -108,6 +108,7 @@
       this.ensurePiecesOnTop();
     },
     cancelPendingActions(){
+      Moments.clear();
       this._gameEpoch=(this._gameEpoch||0)+1;
       for(const key of ['_aiTimer','_noMoveTimer','_inputUnlockTimer']){
         if(this[key]!=null) clearTimeout(this[key]);
@@ -121,6 +122,7 @@
       if(this._initialized) return;
       this._initialized=true;
       this.cache(); this.bind();
+      Moments.init(this);
       this.observePiecesLayer();
       if(this.$.kbMode) this.$.kbMode.value=this.state.settings.keyboardMode||'shared';
       this.applyTheme();
@@ -165,7 +167,7 @@
     bind(){
       if(this._bound) return;
       this._bound=true;
-      this.$.playerCount.addEventListener('change',e=>this.renderLobbyPlayers(parseInt(e.target.value,10)));
+      this.$.playerCount.addEventListener('change',e=>this.renderLobbyPlayers(parseInt(e.target.value,10),true));
       this.$.formSetup.addEventListener('submit',e=>{ e.preventDefault(); this.startGame(); });
       this.$.formSetup.addEventListener('change',e=>{
         const target=e.target;
@@ -202,7 +204,7 @@
       this.$.btnContinue.addEventListener('click',()=>this.continueFromSave());
       this.$.btnLobby.addEventListener('click',()=>this.toLobby());
       if(this.$.btnReplayLast){
-        this.$.btnReplayLast.addEventListener('click',()=>this.previewLastMove());
+        this.$.btnReplayLast.addEventListener('click',()=>Moments.play(this.state.lastMoveSummary));
       }
       if(this.$.theme){
         this.$.theme.addEventListener('change',e=>{
@@ -560,7 +562,7 @@
           hints.push(this.state.pendingBonus?.description||'選擇棋子完成增益');
           hints.push(moveCount>0?'觸控、滑鼠或數字鍵皆可選棋':'沒有可用的增益移動，稍後自動結束');
         }
-        if(this.state.rules?.undoEnabled) hints.push('可點 Undo 或按 U 撤銷');
+        if(this.state.rules?.undoEnabled) hints.push('按 U 可撤銷上一步');
       }else if(control==='keyboard'){
         if(stage==='roll') hints.push('按 Space 擲骰 🎲');
         if(stage==='move' || stage==='bonus'){
@@ -581,7 +583,7 @@
           if(moveCount>0) hints.push('選擇符合條件的棋子以完成增益');
           else hints.push('沒有可用的增益移動，稍後自動結束');
         }
-        if(this.state.rules?.undoEnabled) hints.push('按 U 撤銷 (Undo)');
+        if(this.state.rules?.undoEnabled) hints.push('按 U 撤銷');
       }else{
         if(stage==='roll') hints.push('點擊「擲骰 🎲」開始');
         if(stage==='move'){
@@ -594,7 +596,7 @@
           if(moveCount>0) hints.push('點擊符合條件的棋子完成增益');
           else hints.push('增益沒有可移動的棋子，稍後會自動略過');
         }
-        if(this.state.rules?.undoEnabled) hints.push('如需撤銷，可點 Undo 按鈕');
+        if(this.state.rules?.undoEnabled) hints.push('如需撤銷，可點撤銷按鈕');
       }
       hints.forEach(text=>{ const li=document.createElement('li'); li.textContent=text; list.appendChild(li); });
       const totalPieces=Math.max(1, window.GameRules?.BOARD?.bases?.perPlayer||1);
@@ -651,8 +653,9 @@
         summaryEl.textContent=`${this.formatPlayerName(actualPlayer,{includeDifficulty:true})}${colorDisplay}${diceDisplay}：${desc}`;
         summaryEl.classList.remove('muted');
       }
-      const metaBits=[];
-      if(Array.isArray(summary.path) && summary.path.length>0){ metaBits.push(`路徑節點 ${summary.path.length}`); }
+      const metaBits=[(summary.pieceIndex+1)+' 號機'];
+      const dest=summary.path?.at(-1);
+      if(dest) metaBits.push(Moments.destination(dest));
       if(summary.stackSize && summary.stackSize>1){ metaBits.push(`疊子 ×${summary.stackSize}`); }
       if(metaEl){
         metaEl.textContent=metaBits.join(' · ');
@@ -827,6 +830,7 @@
       }
     },
     refreshLegalMoves(){
+      Moments.cancel();
       if(!this.state.rules){ this.state.legalMoves=[]; this.highlightMovables(); return; }
       let warnings=[];
       if(this.state.dice==null){
@@ -894,7 +898,25 @@
       });
     },
     updateTurnUI(){
+      Moments.refresh();
       const player=this.currentPlayer();
+      const rule=document.getElementById('launch-rule');
+      const launch={six:'6',fiveOrSix:'5 或 6',even:'偶數'}[this.state.rules.takeoff];
+      rule.textContent=launch?'擲到'+launch+'可起飛 · 四架飛機先到終點就贏':'四架飛機先抵達終點就贏';
+      const fleet=document.getElementById('fleet');
+      if(fleet) fleet.replaceChildren(...this.state.players.map(team=>{
+        const planes=this.state.pieces[team.id]||[];
+        const done=planes.filter(pc=>pc.pos?.kind==='finished').length;
+        const item=document.createElement('div');
+        const name=document.createElement('strong');
+        name.textContent=team.name;
+        item.style.setProperty('--team','var(--'+team.color+')');
+        if(team===player) item.setAttribute('aria-current','true');
+        const progress=document.createElement('span');
+        progress.textContent=COLOR_LABELS[team.color]+' '+done+'/'+planes.length;
+        item.append(name,progress);
+        return item;
+      }));
       this.$.turn.textContent=player?`當前：${this.formatPlayerName(player,{includeDifficulty:true})}`:'當前：—';
       if(this.$?.turn){
         if(player?.color){
@@ -921,17 +943,20 @@
       const copy=(window.structuredClone? structuredClone(base) : JSON.parse(JSON.stringify(base)));
       return Object.assign(copy,extra||{});
     },
-    renderLobbyPlayers(n){
-      const host=this.$.playerList; if(!host) return; host.innerHTML='';
+    renderLobbyPlayers(n,preserve=false){
+      const host=this.$.playerList; if(!host) return;
+      if(!preserve) host.replaceChildren();
+      while(host.children.length>n) host.lastElementChild.remove();
       const colors=['red','blue','yellow','green'];
-      for(let i=0;i<n;i++){
+      for(let i=host.children.length;i<n;i++){
         const tpl=document.getElementById('tpl-player-card'); const fragment=tpl.content.cloneNode(true);
         const card=fragment.querySelector('[data-player-card]');
         const idxLabel=fragment.querySelector('[data-idx]');
         if(idxLabel) idxLabel.textContent=i+1;
         const nameInput=fragment.querySelector('[data-name]');
         if(nameInput) nameInput.value = i===0?'Mandy':(i===1?'Brian':'');
-        const colorValue=colors[i%colors.length];
+        const used=Array.from(host.querySelectorAll('select[data-color]'),el=>el.value);
+        const colorValue=colors.find(c=>!used.includes(c))||colors[i];
         const colorSelect=fragment.querySelector('[data-color]');
         if(colorSelect) colorSelect.value=colorValue;
         const typeSelect=fragment.querySelector('[data-type]');
@@ -964,7 +989,7 @@
       const custom=this.$?.formSetup?.querySelector('input[name="preset"][value="custom"]');
       if(custom) custom.checked=true;
       if(this.$?.rulesAdvanced){
-        this.$.rulesAdvanced.open=true;
+        this.$.rulesAdvanced.open=false;
         this.updateRulesAdvancedSummary();
       }
     },
@@ -1134,6 +1159,7 @@
       this.state.bonusSelecting=false;
       this.state.pendingBonus=null;
       this.state.lastMoveSummary=null;
+      this.state.journal=Moments.empty();
       this.state.finishOrder=[];
       this.state.winner=null;
       this.state.disabledColors={};
@@ -1233,6 +1259,7 @@
       this.state.bonusSelecting=false;
       this.state.pendingBonus=null;
       this.state.lastMoveSummary=null;
+      this.state.journal=Moments.empty();
       this.state.finishOrder=[];
       this.state.winner=null;
       this.state.disabledColors={};
@@ -1285,6 +1312,7 @@
       if(!player){ return; }
       const label=this.formatPlayerName(player,{includeDifficulty:true});
       const color=player?.color||null;
+      Moments.clear();
       const value=1+Math.floor(Math.random()*6);
       this.state.dice=value;
       this.setButtonDisabled(this.$.btnRoll,true);
@@ -1872,7 +1900,7 @@
       const layer=this._hudLayers?.dynamic;
       if(!layer) return;
       this.clearGhostPath();
-      if(!move) return;
+      if(!move || !$('#choice').hidden) return;
       const playerColor=colorOverride||this.currentPlayer()?.color;
       if(!playerColor) return;
       const coords=this.resolveMovePath(playerColor,move,move.pieceIndex);
@@ -2267,10 +2295,12 @@
       finished.forEach(node=>g.appendChild(node));
     },
 
-    applyMove(move,source='system'){
+    applyMove(move,source='system',confirmed=false){
       if(!move || this.state.view!=='game' || this.state.animating || !(this.state.legalMoves||[]).includes(move)) return;
       const epoch=this._gameEpoch||0;
       if(!this.isInteractionPermitted(source)){ this.handleBlockedInteraction(source); return; }
+      if(source!=='system' && !confirmed && Moments.preview(move,source)) return;
+      Moments.clear();
       const wasBonusMove=this.state.bonusSelecting===true;
       const carriedExtraTurn=this.state.pendingExtraTurn===true;
       this.pushHistory();
@@ -2391,6 +2421,7 @@
         const finishedCount=(this.state.pieces?.[pid]||[]).reduce((count,pc)=>{
           return count + ((pc?.pos?.kind==='finished')?1:0);
         },0);
+        const wonNow=finishedCount>=perPlayerPieces && !this.state.winner;
         if(finishedCount>=perPlayerPieces && !this.state.finishOrder.includes(pid)){
           this.state.finishOrder.push(pid);
           const isFirstFinisher=!this.state.winner;
@@ -2398,9 +2429,6 @@
           this.state.disabledColors[pid]=true;
           if(isFirstFinisher && typeof window!=='undefined' && typeof window.showWinnerEffect==='function'){
             try{ window.showWinnerEffect(pid); }catch(err){ console.warn('showWinnerEffect failed',err); }
-          }
-          if(isFirstFinisher && typeof window!=='undefined' && typeof window.showWinnerModal==='function'){
-            try{ window.showWinnerModal(pid,{finishOrder:this.state.finishOrder}); }catch(err){ /* noop */ }
           }
           const emitter=(typeof window!=='undefined' && typeof window.emit==='function')?window.emit:null;
           if(emitter) emitter('playerFinished',{playerId:pid,finishOrder:this.state.finishOrder});
@@ -2444,6 +2472,8 @@
         };
         this.renderLastMove();
 
+        Moments.record(move,wonNow);
+        if(wonNow) window.showWinnerModal(pid,{finishOrder:this.state.finishOrder});
         const rolledValue=move.dice;
         const playerFinished=this.state.finishOrder?.includes(pid) || !!this.state.disabledColors?.[pid];
         const extraTurnEarned=!playerFinished && (((rolledValue===6)&&this.state.rules?.extraTurnOnSix) || extraTurnFromEvent);
@@ -2644,6 +2674,7 @@
     onKey(e){
       if(this.state.view!=='game' || this.state.animating || e.repeat) return;
       if(e.target?.closest?.('input,select,textarea,[contenteditable="true"],dialog') || document.querySelector('dialog[open]')) return;
+      if(Moments.key(e)) return;
       if(e.key==='u'||e.key==='U'){ this.undo(); return; }
       const isSpace = (e.code==='Space' || e.key===' ' || e.key==='Spacebar');
       if(isSpace){
@@ -2718,6 +2749,7 @@
         pendingExtraTurn:this.state.pendingExtraTurn,
         settings:this.state.settings,
         lastMoveSummary:this.state.lastMoveSummary,
+        journal:this.state.journal,
         finishOrder:this.state.finishOrder,
         winner:this.state.winner,
         disabledColors:this.state.disabledColors,
@@ -2804,6 +2836,7 @@
       this.state.pendingExtraTurn=!!snapshot.pendingExtraTurn;
       this.state.history=[];
       this.state.lastMoveSummary=snapshot.lastMoveSummary||null;
+      this.state.journal=snapshot.journal||Moments.empty();
       this.state.finishOrder=Array.isArray(snapshot.finishOrder)?snapshot.finishOrder.slice():[];
       this.state.winner=snapshot.winner||null;
       this.state.disabledColors=Object.assign({},snapshot.disabledColors||{});
@@ -2843,9 +2876,9 @@
       if(this.state.history.length>20) this.state.history.shift();
     },
     undo(){
-      if(!this.state.rules?.undoEnabled){ this.log('未啟用 Undo',{tone:'warning'}); return; }
+      if(!this.state.rules?.undoEnabled){ this.log('未啟用撤銷',{tone:'warning'}); return; }
       const snap=this.state.history?.pop?.();
-      if(!snap){ this.log('無可 Undo 嘅步',{tone:'warning'}); return; }
+      if(!snap){ this.log('暫時無法撤銷',{tone:'warning'}); return; }
       this.cancelPendingActions();
       this.state.bonusSelecting=!!snap.bonusSelecting;
       this.state.players=snap.players; this.state.pieces=snap.pieces; this.state.turn=snap.turn; this.state.rules=snap.rules;
@@ -2864,6 +2897,7 @@
       this.applyTheme();
       if(this.$.kbMode) this.$.kbMode.value=this.state.settings.keyboardMode||'shared';
       this.state.lastMoveSummary=snap.lastMoveSummary||null;
+      this.state.journal=snap.journal||Moments.empty();
       this.normalizePieces();
       this.state.players.forEach(p=>{
         if(this.state.turbulenceRecoveries[p.id]==null) this.state.turbulenceRecoveries[p.id]=0;
@@ -3477,15 +3511,15 @@
       colorEl.textContent=player.colorLabel?`（${player.colorLabel}）`:'';
       colorEl.style.color=player.color?`var(--${player.color})`:'inherit';
     }
-    if(subtitleEl) subtitleEl.textContent='想再戰一局嗎？按「重開局」即可立刻開始新回合。';
+    if(subtitleEl) subtitleEl.textContent='選擇玩家，儲存今場嘅個人戰績。';
     if(listEl){
       listEl.innerHTML='';
       const finishOrder=Array.isArray(options.finishOrder)?options.finishOrder:[];
-      if(finishOrder.length>0){
+      if(finishOrder.length>1){
         finishOrder.forEach((pid,idx)=>{
           const info=formatPlayerDisplay(getPlayerInfoById(pid),pid);
           const li=document.createElement('li');
-          let label=`${idx+1}. ${info.name}`;
+          let label=info.name;
           if(info.colorLabel) label+=`（${info.colorLabel}）`;
           if(pid===playerId) label+=' 🏆';
           li.textContent=label;
@@ -3496,6 +3530,7 @@
         orderSection.hidden=true;
       }
     }
+    Moments.tickets();
     openDialogSafe(dialog);
   };
   window.App = App; window.addEventListener('DOMContentLoaded',()=>App.init());

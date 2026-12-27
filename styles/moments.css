@@ -1,0 +1,69 @@
+#route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#replay-label{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);background:#05132ef2;color:#fff;max-width:94%;width:max-content;border:1px solid #60e1e3;padding:6px 12px;border-radius:16px;pointer-events:none;font-size:14px;z-index:3;overflow-wrap:anywhere}
+.flight-tools{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:14px}
+.flight-tools label,.flight-tools button{cursor:pointer;min-height:44px}
+.flight-tools input{width:32px;height:19px;margin:0;appearance:none;border:1px solid var(--muted);border-radius:15px;cursor:pointer;background:radial-gradient(circle at 8px center,var(--muted) 6px,transparent 7px)}
+.flight-tools input:checked{background:radial-gradient(circle at 22px center,#05132e 6px,transparent 7px),#65e2ed;border-color:#65e2ed}
+#moments{background:none;border:0;color:var(--accent);font:inherit;padding:0}
+#moments:disabled{color:var(--muted);cursor:default}
+#choice{border:1px solid var(--accent);border-radius:14px;padding:10px;margin-bottom:8px;background:color-mix(in srgb,var(--accent) 7%,var(--card))}
+#choice:not([hidden])+.flight-tip{display:none}
+#forecast{font-weight:650;margin-bottom:8px;font-size:15px;line-height:1.55}
+#confirm-flight,#download-pass,#passes{background:#65e2ed;color:#05132e;flex:1}
+#movables button[aria-pressed=true]{border-color:#65e2ed;box-shadow:inset 0 0 0 1px #65e2ed;background:#114962;color:white}
+#clips{display:grid;gap:6px;max-height:210px;overflow:auto;margin:8px 0}
+#clips .btn{justify-content:flex-start;text-align:left;font-size:14px;overflow-wrap:anywhere;white-space:normal}
+#passes,#download-pass,#replay-win{width:100%;margin:4px 0}
+#dialog-victory{width:min(430px,94vw);overflow-wrap:anywhere}
+#dialog-victory form.card{width:100%;max-width:none!important}
+#dialog-victory p{margin:6px 0}
+#dialog-victory [data-victory-subtitle]{font-size:14px}
+#ticket{display:block;width:100%;border-radius:14px;margin:12px 0;box-shadow:0 6px 16px #0002}
+#passenger{flex:1;min-width:60px;font-size:16px}
+#tickets label{font-size:14px}
+#fleet div[aria-current]{box-shadow:inset 0 0 0 1px var(--team)}
+#fleet div[aria-current] strong::before{content:'✈ ';font-size:13px}
+#dice-output{background:color-mix(in srgb,var(--fg) 7%,var(--card));font-variant-numeric:tabular-nums}
+#view-game .flight-tip{min-height:72px;margin:0}
+#view-game aside{padding:14px}
+#view-game aside>.panel-section{margin-top:8px}
+#view-game aside section[aria-labelledby=movables-title]{margin-top:0}
+#last-move-card p{margin:6px 0}
+#last-move-card ul:empty{display:none}
+#last-move-card #btn-replay-last{width:100%;font-size:14px}
+body[data-theme=light] #moments:enabled{color:#085a73}
+@media(max-width:640px){
+  #route{transform:scale(1.075)}
+  #view-game aside{padding:10px}
+  #view-game #movables .btn{min-height:44px}
+  #view-game #fleet div{padding:4px}
+  #view-game .flight-tip{min-height:74px}
+  #view-game .flight-tools label,#moments{min-height:40px}
+  #view-game .flight-tools{margin-top:3px}
+  #replay-label{font-size:12px}
+}
+@media(min-width:901px){
+  #view-game .board-wrap{position:sticky;top:10px}
+}
+#winning-route{display:flex;align-items:center;justify-content:space-between;background:#09182c;border-radius:12px;padding:0 12px;color:#eff7ff;font-size:14px;margin:10px 0}
+#winning-route svg{width:116px}
+#movables .btn:only-of-type{grid-column:1/-1}
+#view-game #last-move-card[data-has-summary=true]{background:color-mix(in srgb,var(--last-move-accent) 7%,var(--card));border-color:var(--tile-grid);border-inline-start:4px solid var(--last-move-accent);gap:5px}
+#view-game .log-entry[data-color]{background:color-mix(in srgb,var(--log-accent) 8%,var(--card));border:0;border-inline-start:3px solid var(--log-accent);box-shadow:none}
+#view-game .log-entry[data-color] .log-entry__time{color:var(--muted)}
+#view-game #last-move-card .last-move-meta{color:var(--muted)}
+#view-game #last-move-card p{margin:0}
+#view-game #last-move-card #btn-replay-last{margin-top:5px}
+#view-game #movables button{word-break:normal;text-wrap:balance}
+#view-game .tips summary{padding-block:8px}
+#view-game .log{height:125px}
+#view-game .board-wrap:has(#route path) .ghost-path{visibility:hidden}
+@media(max-height:730px) and (max-width:640px){
+  #dialog-victory form.card{padding:10px}
+  #dialog-victory [data-victory-subtitle]{display:none}
+  #dialog-victory #winning-route{margin:4px 0}
+  #dialog-victory #winning-route svg{width:84px}
+  #dialog-victory #tickets label{margin:5px 0}
+  #dialog-victory #ticket{margin:6px auto;max-width:280px}
+  #dialog-victory form>.row{margin-top:4px!important}
+}

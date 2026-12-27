@@ -17,6 +17,8 @@ function appFixture(count=2){
   const randomMath=Object.create(Math);randomMath.random=()=>0.25;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/app.js'),'utf8'),{
     window:browser,document,console,structuredClone,Math:randomMath,
+    // Route overlays and highlights are exercised in the browser suite.
+    Moments:{clear(){},cancel(){},preview(){return false;},record(){},empty(){return {stats:{},clips:[],win:null};}},
     setTimeout(fn){const id=nextTimer++;timers.set(id,fn);return id;},
     clearTimeout(id){timers.delete(id);}
   });

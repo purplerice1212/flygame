@@ -111,18 +111,28 @@
       pendingBonus={dice:integer(bonus.dice,1,6,'增益步數'),pieceIndex:integer(bonus.pieceIndex,0,3,'增益飛機'),
         restrict:choice(bonus.restrict,['same','others'],'same','增益限制'),description:text(bonus.description,'增益移動'),source:'power-up',autoResolve:bool(bonus.autoResolve,true)};
     }
-    let summary=null;
-    if(s.lastMoveSummary!=null){
-      const m=record(s.lastMoveSummary,'上一步');
+    function readMove(value){
+      if(value==null) return null;
+      const m=record(value,'棋步');
       const player=players.find(p=>p.id===m.player?.id);
       if(player&&Array.isArray(m.path)&&m.path.length<=80){
-        summary={player:{id:player.id,name:player.name,color:player.color},dice:integer(m.dice,1,6,'上一步骰值'),
+        return {player:{id:player.id,name:player.name,color:player.color},dice:integer(m.dice,1,6,'上一步骰值'),
           description:text(m.description,'移動'),path:m.path.map(position),pieceIndex:integer(m.pieceIndex,0,3,'上一步飛機'),
           stackSize:integer(m.stackSize??1,1,4,'疊子數'),kind:choice(m.kind,['move','takeoff'],'move','移動種類'),
           captured:(Array.isArray(m.captured)?m.captured:[]).slice(0,12).map(c=>({color:choice(c.color,COLORS,'red','被吃子顏色')}))};
       }
     }
-    return {players,pieces,turn,rules:normalizedRules,dice:s.dice==null?null:integer(s.dice,1,6,'骰值'),
+    const summary=readMove(s.lastMoveSummary)||null;
+    const logbook=s.journal||{};
+    const journal={stats:{},clips:[],win:readMove(logbook.win)||null,partial:logbook.partial===true||!s.journal};
+    for(const player of players){
+      const counts=logbook.stats?.[player.id];
+      journal.stats[player.id]=Object.fromEntries(['moves','hits','longest','chain'].map(key=>
+        [key,integer(counts?.[key]??0,0,Number.MAX_SAFE_INTEGER,'飛行紀錄')]));
+      if(counts?.trailed===true) journal.stats[player.id].trailed=true;
+    }
+    if(Array.isArray(logbook.clips)) journal.clips=logbook.clips.slice(0,8).map(readMove).filter(Boolean);
+    return {journal,players,pieces,turn,rules:normalizedRules,dice:s.dice==null?null:integer(s.dice,1,6,'骰值'),
       consecutiveSixes:counters('consecutiveSixes',sixesLimit),
       // Extra rolls can accumulate traps before the next scheduled turn.
       skipTurns:counters('skipTurns',Number.MAX_SAFE_INTEGER),

@@ -1,0 +1,138 @@
+body[data-theme=dark]{
+  --bg:#081122;--card:#101e34;--muted:#adc0da;--fg:#f3f7ff;--tile-grid:#324660;--accent:#65e2ed;
+  background:radial-gradient(ellipse at top,#162f53,transparent 68%) fixed,var(--bg)
+}
+body{height:auto;min-height:100%}
+.container{max-width:1120px}
+.app-bar{align-items:center;padding-block:12px}
+.app-bar strong{font-size:19px}
+.app-bar .muted{font-size:12px;letter-spacing:3px}
+.app-bar .btn{background:transparent;color:var(--fg);border-color:transparent}
+body[data-view=lobby] #btn-lobby{display:none}
+.btn{font:inherit;justify-content:center;border-radius:12px;font-weight:600}
+.btn:not(:disabled):hover,summary:hover{border-color:var(--accent);filter:brightness(1.12)}
+.card{border-color:var(--tile-grid)}
+#app{padding-top:0}
+#view-lobby{max-width:976px;margin:auto;grid-template-columns:minmax(0,1fr)}
+.sky{isolation:isolate;position:relative;overflow:hidden;padding:30px 32px;background:linear-gradient(112deg,#153160,#195896 74%,#407db6);border-radius:20px;color:white}
+.sky svg{position:absolute;right:0;top:0;height:100%;z-index:-1}
+.sky h1{font-size:36px;letter-spacing:.06em;margin:0}
+.sky p{margin:6px 0 0}
+#view-lobby>.card{padding:22px 26px}
+#form-setup{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+#form-setup>fieldset{margin:0;border:0;padding:0;min-width:0}
+#form-setup>fieldset>legend{padding:0;font-weight:750;font-size:19px;margin-bottom:12px}
+#form-setup>fieldset:first-of-type>.row{justify-content:end;margin:-46px 0 12px}
+#playerCount{padding:5px 14px}
+#player-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+[data-player-card]{padding:14px;background:color-mix(in srgb,var(--team) 6%,var(--card));border-color:color-mix(in srgb,var(--team) 46%,var(--card))}
+[data-player-card][data-color=red]{--team:var(--red)}
+[data-player-card][data-color=blue]{--team:var(--blue)}
+[data-player-card][data-color=green]{--team:var(--green)}
+[data-player-card][data-color=yellow]{--team:var(--yellow)}
+[data-player-card] .row+ .row{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+[data-player-card] label{font-size:14px;gap:5px;color:var(--muted)}
+[data-player-card] label:first-child{display:grid;grid-template-columns:auto minmax(0,1fr)}
+[data-player-card] label:last-child{grid-column:1/-1}
+[data-player-card] input,[data-player-card] select,#playerCount{font-size:16px;min-width:0}
+[data-player-card] input{width:100%}
+#preset-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#preset-options .preset-card{min-width:0;display:grid;grid-template-columns:auto 1fr;gap:5px 9px;border-color:var(--tile-grid);align-content:start;align-items:center}
+.preset-card input{margin:0;width:17px;height:17px}
+input{accent-color:var(--accent)}
+#preset-options .preset-card:has(:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card));box-shadow:inset 0 0 0 1px var(--accent)}
+.preset-note{grid-column:1/-1;color:var(--muted);font-size:14px}
+summary{cursor:pointer}
+#rules-advanced>summary,.quick-guide>summary{padding:10px 0;color:var(--muted)}
+.quick-guide{order:2;margin:0;text-align:center}
+.launch{gap:12px}
+#btn-start,#btn-roll{background:#65e2ed;color:#042339;font-weight:800;border:none;flex:1;min-height:52px;font-size:18px}
+#btn-continue:disabled{display:none}
+#rules-advanced fieldset{min-width:0}
+#rules-advanced>.grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr))!important}
+#view-game{align-items:start;grid-template-columns:minmax(0,1fr) 340px}
+.board-wrap{padding:0;width:100%;max-width:max(500px,calc(100dvh - 86px));justify-self:center}
+#view-game aside{min-width:0;overflow-wrap:anywhere}
+#fleet{display:flex;gap:6px;margin-bottom:14px}
+#fleet div{flex:1;min-width:0;border-bottom:3px solid var(--team);padding:6px;text-align:center;font-size:14px}
+#fleet [aria-current]{background:color-mix(in srgb,var(--team) 16%,var(--card));border-radius:8px 8px 0 0}
+#fleet strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fleet span{color:var(--muted);font-size:13px}
+#dice-output{display:grid;place-items:center;min-width:54px;border-radius:12px;font-size:24px;font-weight:800}
+#app #view-game #turn-banner{position:static;transform:none;width:100%;max-width:none;color:var(--fg);background:var(--card);box-shadow:none;text-shadow:none;padding:8px;margin-bottom:8px;font-size:14px}
+section[aria-labelledby=movables-title]:not(:has(#movables button,#movables .selection-notice)){display:none}
+#movables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#movables p{grid-column:1/-1}
+#last-move-card[data-empty=true]{display:none}
+@media(max-width:900px){
+  #view-game{grid-template-columns:minmax(0,1fr);max-width:630px;margin:auto}
+  #player-list{grid-template-columns:minmax(0,1fr)!important}
+  #preset-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sky svg{right:-40px;height:85%;top:auto;bottom:0}
+}
+@media(max-width:640px){
+  .app-bar nav{width:auto}
+  .app-bar{gap:2px;padding-block:5px}
+  .app-bar strong{font-size:16px}
+  .app-bar .muted{display:none}
+  .app-bar .btn{font-size:14px;padding:6px}
+  .nav-list{gap:1px}
+  .sky{padding:16px 14px}
+  .sky svg{height:85%;right:-20px}
+  .sky h1{font-size:24px}
+  .sky p{font-size:12px}
+  #view-lobby,#form-setup{gap:10px}
+  #view-lobby>.card,[data-player-card]{padding:10px}
+  #player-list{gap:8px!important}
+  [data-player-card] .row+.row{gap:5px}
+  [data-player-card] label:first-child{grid-template-columns:minmax(0,1fr)}
+  [data-player-card] label:not(:last-child){flex-direction:column;align-items:stretch}
+  [data-player-card] select,[data-player-card] input{padding:6px 4px}
+  [data-player-card] label:last-child{font-size:13px}
+  [data-player-card] [data-control]{font-size:14px}
+  .pill[data-color-pill]{padding:2px}
+  #preset-options .preset-card{padding:9px}
+  .preset-note{font-size:13px}
+  .launch{gap:6px}
+  .launch .btn{font-size:15px;padding:8px}
+  #btn-continue{flex-basis:100%}
+}
+body:has(#keyboard-mode option[value=shared]:checked) [data-player-card] label:has([data-control]){display:none}
+#player-list [data-difficulty-row]{grid-column:1/-1;flex-direction:row;align-items:center}
+#player-list [data-difficulty-row] select{flex:1}
+#player-list select,#player-list input{min-height:40px}
+.flight-tip{display:grid;align-items:center;min-height:74px;margin:8px 0;font-size:14px;color:var(--muted)}
+.flight-tip:has(#turn-banner:not([hidden])) #launch-rule{display:none}
+#app #view-game .flight-tip #turn-banner{margin:0;line-height:1.4;padding:5px 8px}
+@media(max-width:380px){.sky svg{height:70%;right:-22px}.sky p{max-width:140px}}
+[data-color-pill]{text-align:center}
+.tips summary{padding:12px 0;color:var(--muted)}
+#view-game .log{height:140px}
+body[data-theme=light] #turn-indicator[data-color]{color:var(--fg)}
+@media(max-width:640px){
+  .sky svg{right:-10px}
+  svg.board{transform:scale(1.075)}
+}
+@media(min-width:641px) and (max-width:900px){
+  #player-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  [data-player-card] label:not(:last-child){display:flex;flex-direction:column;align-items:stretch}
+  [data-player-card] .row+.row{gap:5px}
+  [data-player-card] select{padding-inline:4px}
+  .board-wrap{max-width:clamp(400px,calc(100dvh - 335px),100%)}
+}
+#view-game aside header{align-items:center}
+#save-status{margin:0}
+#timer:empty{display:none}
+#fleet{margin-bottom:8px}
+@media(max-width:900px){
+  #movables-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  section[aria-labelledby=movables-title]{margin-top:2px}
+}
+@media(min-width:580px) and (max-width:900px){
+  #movables{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #view-game{gap:8px}
+  #view-game aside{padding:10px}
+  #fleet div{display:flex;align-items:center;justify-content:center;gap:8px}
+  #fleet span{white-space:nowrap}
+  .board-wrap{max-width:clamp(360px,calc(100dvh - 380px),100%)}
+}
